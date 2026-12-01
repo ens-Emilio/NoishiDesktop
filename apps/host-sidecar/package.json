@@ -1,0 +1,21 @@
+{
+  "name": "@noishi/host-sidecar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "node --import tsx src/index.ts",
+    "dev": "node --import tsx src/index.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.9",
+    "@noishi/host": "*",
+    "@noishi/noishi-sdk": "*",
+    "@noishi/rpc-bridge": "*",
+    "hono": "^4.13.19"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0"
+  }
+}

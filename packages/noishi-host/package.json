@@ -1,0 +1,17 @@
+{
+  "name": "@noishi/host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Domínio compartilhado: sessão, sandbox, git, sidecar e command router",
+  "exports": {
+    "./host/*": "./src/host/*",
+    "./services/*": "./src/services/*"
+  },
+  "dependencies": {
+    "@noishi/noishi-sdk": "*",
+    "@noishi/rpc-bridge": "*",
+    "better-sqlite3": "^13.2.0",
+    "node-pty": "^1.1.0"
+  }
+}

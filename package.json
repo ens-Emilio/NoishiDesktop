@@ -1,7 +1,7 @@
 {
   "name": "noishi-desktop",
   "version": "0.1.0",
-  "description": "Noishi Desktop - Electron shell for the Noishi coding agent",
+  "description": "Noishi Desktop monorepo (Tauri + renderer)",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -9,13 +9,11 @@
     "apps/*",
     "packages/*"
   ],
-  "main": "apps/desktop/out/main/index.js",
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "dev": "npm run dev --workspace apps/desktop",
+    "dev:renderer": "npm run dev:renderer --workspace noishi-desktop",
     "check": "tsc --noEmit -p apps/desktop",
-    "package": "npm run package --workspace apps/desktop",
-    "start": "electron apps/desktop",
+    "start": "npm run dev:tauri",
     "lint": "eslint .",
     "probe:contract": "node probe/rpc-contract.mjs",
     "probe:review": "node probe/review-contract.mjs",
@@ -32,16 +30,40 @@
     "probe:contrast": "node probe/contrast-check.mjs",
     "probe:press": "node probe/press-check.mjs",
     "probe:shot": "node probe/finish-shot.mjs",
-    "probe:window": "node probe/window-controls.mjs"
+    "probe:window": "node probe/window-controls.mjs",
+    "probe:gap-desktop": "node probe/gap-desktop.mjs",
+    "probe:sidecar": "node probe/sidecar-smoke.mjs",
+    "probe:staged-host": "node probe/staged-host-smoke.mjs",
+    "probe:deb-bundle": "node probe/deb-bundle-smoke.mjs",
+    "probe:tauri-app": "node probe/tauri-app-smoke.mjs",
+    "probe:tauri-interactive": "node probe/tauri-interactive-smoke.mjs",
+    "probe:tauri-sse-smoke": "node probe/tauri-interactive-smoke.mjs",
+    "probe:host-e2e": "node probe/host-e2e.mjs",
+    "probe:host-e2e-full": "node probe/host-e2e-full.mjs",
+    "probe:sse-sidecar": "node probe/sse-sidecar.mjs",
+    "probe:tauri-session-e2e": "node probe/tauri-session-e2e.mjs",
+    "probe:sandbox-sidecar": "node probe/sandbox-e2e-sidecar.mjs",
+    "probe:toolchain-sidecar": "node probe/toolchain-e2e-sidecar.mjs",
+    "probe:agent-flow": "node probe/agent-flow-sidecar.mjs",
+    "probe:extension-ui-sidecar": "node probe/extension-ui-sidecar.mjs",
+    "probe:sandbox-tty-sidecar": "node probe/sandbox-tty-sidecar.mjs",
+    "probe:gap-pos-plano": "node probe/gap-pos-plano.mjs",
+    "probe:gap-final": "node probe/gap-final.mjs",
+    "probe:deb-install": "node probe/deb-install-smoke.mjs",
+    "dev:sidecar": "npm run dev --workspace @noishi/host-sidecar",
+    "dev:tauri": "npm run dev --workspace @noishi/desktop-tauri",
+    "prepare:tauri": "node scripts/prepare-tauri.mjs",
+    "stage:tauri-host": "node scripts/stage-tauri-host.mjs",
+    "build:tauri": "npm run prepare:tauri && npm run stage:tauri-host && npm run build --workspace @noishi/desktop-tauri"
   },
   "allowScripts": {
-    "electron@33.4.11": true,
     "esbuild@0.21.5": true,
     "node-pty@1.1.0": true,
     "better-sqlite3@13.2.0": true
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
+    "esbuild": "^0.25.12",
     "ws": "^8.22.2"
   },
   "dependencies": {

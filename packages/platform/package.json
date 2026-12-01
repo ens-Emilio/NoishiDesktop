@@ -1,0 +1,22 @@
+{
+  "name": "@noishi/platform",
+  "version": "0.1.0",
+  "description": "Platform bridge accessors for Noishi Desktop renderer",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "devDependencies": {
+    "react": "^18.3.0"
+  },
+  "dependencies": {
+    "@noishi/rpc-bridge": "*"
+  }
+}
