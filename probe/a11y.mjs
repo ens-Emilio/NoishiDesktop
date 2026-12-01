@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Accessibility audit of the running renderer: every interactive control has an
 // accessible name, the tab strip exposes selection, and the live status region
 // exists. Fails on the first unnamed control so the report names it.

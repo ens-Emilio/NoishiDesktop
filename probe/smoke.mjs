@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // CI smoke: launch the built Electron app headless (xvfb-run outside), verify the
 // renderer comes up with the bridge and a chat composer, then exit 0.
 // No CLI/session spawn — the app must be functional as a shell without a CLI.
@@ -9,7 +11,7 @@ import WebSocket from "ws";
 const DEBUG_PORT = 9224;
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const electron = `${repoRoot}node_modules/electron/dist/electron`;
-const app = `${repoRoot}apps/desktop/out/main/index.js`;
+const app = `${repoRoot}apps/electron-legacy/out/main/index.js`;
 
 const child = spawn(electron, [app, `--remote-debugging-port=${DEBUG_PORT}`], {
 	stdio: ["ignore", "ignore", "inherit"],

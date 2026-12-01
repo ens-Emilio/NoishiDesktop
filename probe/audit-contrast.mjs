@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Probe: computed contrast on real rendered text, breadcrumb truth, theme isolation.
 // Reuses a running app on CDP 9224. No Playwright needed.
 import WebSocket from "ws";

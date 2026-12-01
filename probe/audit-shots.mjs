@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Audit harness: drive the running renderer through every screen and dump both
 // themes, plus a machine-readable snapshot of geometry, contrast and a11y facts.
 //

@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 import WebSocket from "ws";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

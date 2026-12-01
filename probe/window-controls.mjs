@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Os botões de janela existem e AGEM: maximiza de verdade, restaura, e o estado
 // reportado pela ponte acompanha. Fechar é verificado pelo efeito no processo.
 import WebSocket from "ws";

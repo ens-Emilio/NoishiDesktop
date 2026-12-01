@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Drive the new panels through CDP: every tab renders, the review panel lists
 // a session diff, settings loads prefs, and a screenshot proves the layout.
 //

@@ -14,7 +14,7 @@ const outDir = mkdtempSync(join(tmpdir(), "noishi-insights-"));
 const bundle = join(outDir, "insights.mjs");
 execFileSync(
 	"npx",
-	["esbuild", "apps/desktop/src/main/services/session-insights.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`],
+	["esbuild", "packages/noishi-host/src/services/session-insights.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`],
 	{ stdio: "ignore" },
 );
 const { sessionCost, contextBreakdown, sessionToMarkdown, exportMarkdown, portSession, readSession, sessionTranscript } = await import(

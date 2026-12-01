@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Open a real project through the app's own dialog, so every view has live data.
 import WebSocket from "ws";
 

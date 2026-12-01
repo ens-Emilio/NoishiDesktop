@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Verifies the interaction layer actually applies: press transform, spring
 // transition, focus ring, and field shadow. Reads computed style, not source.
 import WebSocket from "ws";

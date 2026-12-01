@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 import WebSocket from "ws";
 import { writeFileSync } from "node:fs";
 const list = await (await fetch("http://127.0.0.1:9224/json/list")).json();

@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Screenshot do estado de repouso + hover + foco do composer, para olhar o
 // acabamento. Também mede o que muda entre os estados (não confia no CSS).
 import WebSocket from "ws";

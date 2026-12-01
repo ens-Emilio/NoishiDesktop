@@ -17,7 +17,7 @@ const outDir = mkdtempSync(join(tmpdir(), "noishi-review-"));
 const bundle = join(outDir, "review.mjs");
 execFileSync(
 	"npx",
-	["esbuild", "apps/desktop/src/main/services/review.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`],
+	["esbuild", "packages/noishi-host/src/services/review.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`],
 	{ stdio: "ignore" },
 );
 const { parsePatch, applyHunks, applyPatch, lineDiff, toPatch, decide } = await import(pathToFileURL(bundle).href);

@@ -20,7 +20,7 @@ const outDir = mkdtempSync(join(tmpdir(), "noishi-contract-"));
 const bundle = join(outDir, "rpc-translate.mjs");
 execFileSync(
 	"npx",
-	["esbuild", "apps/desktop/src/main/services/rpc-translate.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`],
+	["esbuild", "packages/noishi-host/src/services/rpc-translate.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${bundle}`],
 	{ stdio: "ignore" },
 );
 const { translateEvent, translateExtensionUi } = await import(pathToFileURL(bundle).href);

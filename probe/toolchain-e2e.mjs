@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 import WebSocket from "ws";
 const list = await (await fetch("http://127.0.0.1:9224/json/list")).json();
 const page = list.find((t) => t.type === "page" && t.url.startsWith("file://"));

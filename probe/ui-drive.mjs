@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Drive the app renderer via CDP: type a prompt, wait for agent_settled, read status.
 import WebSocket from "ws";
 

@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Inspect the computed color of the ghost "Clonar" button in light theme.
 import WebSocket from "ws";
 

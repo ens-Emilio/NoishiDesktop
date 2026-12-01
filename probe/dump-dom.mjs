@@ -1,3 +1,5 @@
+import { exitIfLegacyElectronRemoved } from "./legacy-electron-skip.mjs";
+exitIfLegacyElectronRemoved();
 // Dump the actual DOM tree of the active view so selectors stop being guesses.
 import WebSocket from "ws";
 
