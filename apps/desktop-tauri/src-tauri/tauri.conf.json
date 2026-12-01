@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Noishi",
+  "version": "0.1.0",
+  "identifier": "com.noishi.desktop",
+  "build": {
+    "frontendDist": "../../desktop/out/renderer",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev:renderer --workspace noishi-desktop --prefix ../..",
+    "beforeBuildCommand": "npm run prepare:tauri --prefix ../.. && npm run stage:tauri-host --prefix ../.. && npm run build --workspace noishi-desktop --prefix ../.."
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Noishi",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 720,
+        "minHeight": 480,
+        "decorations": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*",
+      "capabilities": ["default"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb"],
+    "icon": ["icons/icon.png"],
+    "externalBin": ["binaries/noishi-host"],
+    "resources": ["resources/host"],
+    "linux": {
+      "deb": {
+        "depends": ["nodejs", "libgtk-3-0", "libwebkit2gtk-4.1-0", "libayatana-appindicator3-1"]
+      }
+    }
+  },
+  "plugins": {}
+}
