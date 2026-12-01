@@ -28,12 +28,26 @@
       ],
       "@noishi/noishi-sdk": [
         "../../packages/noishi-sdk/src/index.ts"
+      ],
+      "@noishi/platform": [
+        "../../packages/platform/src/index.ts"
+      ],
+      "@noishi/platform/react": [
+        "../../packages/platform/src/react.tsx"
+      ],
+      "@noishi/platform-tauri": [
+        "../../packages/platform-tauri/src/index.ts"
+      ],
+      "@noishi/host/*": [
+        "../../packages/noishi-host/src/*"
       ]
     }
   },
   "include": [
-    "src",
+    "src/renderer",
     "../../packages/rpc-bridge/src",
-    "../../packages/noishi-sdk/src"
+    "../../packages/noishi-sdk/src",
+    "../../packages/platform/src",
+    "../../packages/platform-tauri/src"
   ]
 }

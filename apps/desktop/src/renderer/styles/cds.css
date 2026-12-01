@@ -10,12 +10,14 @@
 
 /* ---------- superfícies ---------- */
 .cds-surface {
-	background: var(--bg-surface);
-	border: 1px solid var(--line);
+	background: var(--glass-surface);
+	border: 1px solid var(--glass-border);
 	border-radius: var(--r-md);
+	box-shadow: var(--inset-hi);
 }
 .cds-surface[data-elevation="2"] {
-	background: var(--bg-elevated);
+	background: var(--glass-elevated);
+	border-color: var(--glass-border-strong);
 	box-shadow: var(--shadow-2);
 }
 
@@ -24,19 +26,20 @@
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
-	background: var(--bg-surface);
-	border: 1px solid var(--line);
-	border-radius: var(--r-md);
+	background: var(--glass-elevated);
+	border: 1px solid var(--glass-border);
+	border-radius: var(--r-lg);
+	box-shadow: var(--shadow-1);
 	overflow: hidden;
 }
 .cds-panel-head {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-height: 40px;
-	padding: 0 12px;
-	border-bottom: 1px solid var(--line);
-	background: var(--bg-window);
+	min-height: 42px;
+	padding: 0 14px;
+	border-bottom: 1px solid var(--glass-border);
+	background: var(--glass-topbar);
 	color: var(--fg-muted);
 	font-size: var(--t-ui);
 }
@@ -55,10 +58,10 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-height: 40px;
-	padding: 0 12px;
-	border-top: 1px solid var(--line);
-	background: var(--bg-window);
+	min-height: 42px;
+	padding: 0 14px;
+	border-top: 1px solid var(--glass-border);
+	background: var(--glass-topbar);
 }
 
 /* ---------- Badge ---------- */
@@ -226,22 +229,22 @@
 }
 .cds-diff-line > .sign { color: var(--fg-faint); user-select: none; }
 .cds-diff-line > .t { padding-right: 8px; overflow: hidden; text-overflow: ellipsis; }
-.cds-diff-line[data-kind="add"] { background: var(--ok-soft); }
+.cds-diff-line[data-kind="add"] { background: var(--diff-add-bg); }
 .cds-diff-line[data-kind="add"] > .sign { color: var(--ok); }
-.cds-diff-line[data-kind="del"] { background: var(--danger-soft); }
+.cds-diff-line[data-kind="del"] { background: var(--diff-del-bg); }
 .cds-diff-line[data-kind="del"] > .sign { color: var(--danger); }
 .cds-diff-line[data-kind="hunk"] {
-	background: var(--bg-window);
+	background: var(--glass-topbar);
 	color: var(--fg-faint);
 	grid-template-columns: 1fr;
 	padding: 2px 8px;
 }
 .cds-diff-line[data-kind="add"] .word {
-	background: color-mix(in srgb, var(--ok) 32%, transparent);
+	background: var(--diff-add-word);
 	border-radius: 2px;
 }
 .cds-diff-line[data-kind="del"] .word {
-	background: color-mix(in srgb, var(--danger) 32%, transparent);
+	background: var(--diff-del-word);
 	border-radius: 2px;
 }
 
@@ -283,30 +286,136 @@
 .cds-segmented {
 	display: inline-flex;
 	align-items: center;
-	gap: 0;
+	gap: 2px;
 	padding: 2px;
-	border: 1px solid var(--line);
+	border: 1px solid var(--glass-border);
 	border-radius: var(--r-sm);
-	background: var(--bg-inset);
+	background: var(--glass-inset);
 }
 .cds-segmented > button {
-	height: 22px;
-	padding: 0 9px;
-	border: 0;
-	border-radius: var(--r-xs);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 26px;
+	padding: 0 10px;
+	border: 1px solid transparent;
+	border-radius: calc(var(--r-sm) - 2px);
 	background: transparent;
-	color: var(--fg-faint);
+	color: var(--fg-muted);
 	font-size: var(--t-micro);
+	font-weight: 500;
+	white-space: nowrap;
 	cursor: pointer;
-	transition: background-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out), box-shadow var(--d-fast) var(--ease-out);
+	transition: background-color var(--d-1) var(--ease), color var(--d-1) var(--ease), border-color var(--d-1) var(--ease);
 }
 .cds-segmented > button:hover { color: var(--fg); }
-.cds-segmented > button[aria-pressed="true"] {
-	background: var(--bg-active);
+.cds-segmented > button:is([aria-pressed="true"], [aria-selected="true"]) {
+	background: var(--glass-elevated);
 	color: var(--fg);
-	box-shadow: var(--shadow-1);
+	border-color: var(--glass-border);
+	box-shadow: var(--inset-hi);
 }
 .cds-segmented > button:focus-visible {
 	outline: 0;
 	box-shadow: var(--focus-ring);
+}
+
+/* ---------- Composer Toolbar Tactile Glass Buttons ---------- */
+.composer-tool-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 10px;
+	border-radius: var(--r-sm);
+	font-family: var(--font-ui);
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--fg-muted);
+	background: transparent;
+	border: 1px solid transparent;
+	cursor: pointer;
+	white-space: nowrap;
+	flex-shrink: 0;
+	transition: background var(--d-1) var(--ease), border-color var(--d-1) var(--ease), color var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease), transform var(--d-1) var(--ease);
+}
+.composer-tool-btn:hover {
+	color: var(--fg);
+	background: var(--bg-hover);
+	border-color: var(--glass-border);
+	box-shadow: var(--inset-hi);
+}
+.composer-tool-btn:active {
+	transform: scale(0.975);
+}
+.composer-tool-btn--subtle {
+	color: var(--fg);
+	background: var(--glass-inset);
+	border-color: var(--glass-border);
+	box-shadow: var(--inset-hi);
+}
+.composer-tool-btn--subtle:hover {
+	background: var(--bg-hover);
+	border-color: var(--glass-border-strong);
+}
+.composer-tool-btn:is([aria-expanded="true"], [aria-pressed="true"], .is-on) {
+	color: var(--fg);
+	background: var(--accent-soft);
+	border-color: var(--accent-line);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.composer-sep {
+	width: 1px;
+	height: 16px;
+	background: var(--glass-border);
+	flex-shrink: 0;
+	margin: 0 2px;
+}
+
+/* ---------- Streaming Shimmer & Spin ---------- */
+.streaming-shimmer {
+	position: relative;
+	overflow: hidden;
+}
+.streaming-shimmer::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, transparent 0%, rgba(155, 132, 232, 0.14) 50%, transparent 100%);
+	transform: translateX(-100%);
+	animation: noishi-shimmer 1.8s var(--ease) infinite;
+	pointer-events: none;
+}
+@keyframes noishi-shimmer {
+	0% { transform: translateX(-100%); }
+	100% { transform: translateX(100%); }
+}
+.spin {
+	animation: noishi-spin 0.9s linear infinite;
+}
+@keyframes noishi-spin {
+	from { transform: rotate(0deg); }
+	to { transform: rotate(360deg); }
+}
+
+/* ---------- Floating Toast ---------- */
+.toast-banner {
+	position: fixed;
+	right: 20px;
+	bottom: 20px;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	border-radius: var(--r-md);
+	background: var(--glass-popover);
+	backdrop-filter: blur(var(--glass-blur-heavy)) saturate(155%);
+	-webkit-backdrop-filter: blur(var(--glass-blur-heavy)) saturate(155%);
+	border: 1px solid var(--glass-border-strong);
+	box-shadow: var(--shadow-2);
+	color: var(--fg);
+	font-size: var(--t-ui);
 }

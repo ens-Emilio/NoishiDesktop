@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
+import { getPlatformBridge } from "@noishi/platform";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { currentXtermTheme, observeXtermTheme } from "./xtermTheme.js";
@@ -32,18 +33,18 @@ export function TerminalView({ cwd }: { cwd: string }) {
 		const offTheme = observeXtermTheme((theme) => {
 			term.options.theme = theme;
 		});
-		const offData = window.noishi.pty.onData((data) => term.write(data));
-		const offExit = window.noishi.pty.onExit((code) => {
+		const offData = getPlatformBridge().pty.onData((data) => term.write(data));
+		const offExit = getPlatformBridge().pty.onExit((code) => {
 			term.write(`\r\n\x1b[2m[processo encerrado: ${code}]\x1b[0m\r\n`);
 		});
-		void window.noishi.pty.create(cwd, term.cols, term.rows).then((res) => {
+		void getPlatformBridge().pty.create(cwd, term.cols, term.rows).then((res) => {
 			if (res.reused && res.history) term.write(res.history);
 		});
-		term.onData((data) => window.noishi.pty.write(data));
+		term.onData((data) => getPlatformBridge().pty.write(data));
 
 		const onResize = (): void => {
 			fit.fit();
-			window.noishi.pty.resize(term.cols, term.rows);
+			getPlatformBridge().pty.resize(term.cols, term.rows);
 		};
 		const observer = new ResizeObserver(onResize);
 		observer.observe(host);

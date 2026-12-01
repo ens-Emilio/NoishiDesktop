@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Check, Columns2, FileDiff, History, RotateCcw, SplitSquareHorizontal, UserCheck, X } from "lucide-react";
 import type { SessionCommand, SessionCommandResult } from "@noishi/rpc-bridge";
 
 type HunkLine = { kind: " " | "-" | "+"; text: string };
@@ -140,122 +141,174 @@ export function ReviewPanel({ run, cwd, sessionId }: { run: Run; cwd: string; se
 		() => diffs.reduce((sum, diff) => ({ add: sum.add + diff.add, del: sum.del + diff.del }), { add: 0, del: 0 }),
 		[diffs],
 	);
+	const reviewedCount = useMemo(() => diffs.filter((d) => reviewed[d.path]).length, [diffs, reviewed]);
+	const activeDiff = useMemo(() => diffs.find((d) => d.path === open) ?? diffs[0] ?? null, [diffs, open]);
 
 	return (
-		<div className="cds-panel">
-			<div className="cds-panel-head">
-				<b>Revisão</b>
-				<span className="cds-badge cds-badge--mono" data-outline>{diffs.length} arquivos</span>
-				<span className="cds-badge cds-badge--mono" data-tone="ok">+{total.add}</span>
-				<span className="cds-badge cds-badge--mono" data-tone="danger">−{total.del}</span>
-				<div className="cds-toolbar">
-					<div className="cds-segmented">
-						<button aria-pressed={sideBySide} onClick={() => setSideBySide((v) => !v)} type="button">lado a lado</button>
-						<button aria-pressed={wordLevel} onClick={() => setWordLevel((v) => !v)} type="button">palavra</button>
+		<div className="cds-panel review-two-pane">
+			<div className="review-rail">
+				<div className="review-rail-head">
+					<div>
+						<b>Diffs acumulados</b>
+						<div className="review-rail-sub mono">
+							{reviewedCount}/{diffs.length} revisados · <span className="add">+{total.add}</span> <span className="del">−{total.del}</span>
+						</div>
 					</div>
 					<button className="btn btn--ghost btn--sm" onClick={() => void load()} type="button">Atualizar</button>
 				</div>
-			</div>
-			{message ? <div className="panel-note">{message}</div> : null}
-			<div className="cds-panel-body">
-			{diffs.length === 0 ? <div className="cds-empty">Nenhuma alteração registrada nesta sessão.</div> : null}
-			<div className="review-list">
-				{diffs.map((diff) => (
-					<div key={diff.path} className="review-file">
-						<div className="cds-row">
-							<button className="review-toggle cds-row-main" onClick={() => setOpen(open === diff.path ? null : diff.path)} type="button">
-								{diff.path}
-							</button>
-							<span className="cds-badge" data-tone={diff.status === "added" ? "ok" : diff.status === "deleted" ? "danger" : "warn"}>{diff.status}</span>
-							<span className="cds-badge cds-badge--mono" data-tone="ok">+{diff.add}</span>
-							<span className="cds-badge cds-badge--mono" data-tone="danger">−{diff.del}</span>
-							<button className="btn btn--ghost btn--sm" onClick={() => void showBlame(diff.path)} type="button">blame</button>
-							<button className="btn btn--ghost btn--sm" onClick={() => void showConflict(diff.path)} type="button">conflito</button>
-							{confirmReject === diff.path ? (
-								<>
-									<button
-										className="btn btn--danger btn--sm"
-										onClick={() => {
-											setConfirmReject(null);
-											void reject(diff);
-										}}
-										type="button"
-									>
-										Confirmar reversão
-									</button>
-									<button className="btn btn--ghost btn--sm" onClick={() => setConfirmReject(null)} type="button">Cancelar</button>
-								</>
-							) : (
-								<button className="btn btn--sm" onClick={() => setConfirmReject(diff.path)} type="button">Reverter</button>
-							)}
+				{message ? <div className="panel-note">{message}</div> : null}
+				<div className="review-rail-list">
+					{diffs.length === 0 ? <div className="cds-empty">Nenhuma alteração registrada nesta sessão.</div> : null}
+					{diffs.map((diff) => {
+						const isActive = activeDiff?.path === diff.path;
+						const basename = diff.path.split("/").filter(Boolean).at(-1) ?? diff.path;
+						return (
 							<button
-								className={`btn btn--sm ${reviewed[diff.path] ? "btn--ghost" : "btn--primary"}`}
-								onClick={() => {
-									setReviewed((prev) => ({ ...prev, [diff.path]: !prev[diff.path] }));
-									setMessage(reviewed[diff.path] ? `${diff.path}: revisão reaberta` : `${diff.path}: marcado como revisado`);
-								}}
+								key={diff.path}
 								type="button"
+								className={`review-rail-item${isActive ? " is-active" : ""}`}
+								onClick={() => setOpen(diff.path)}
 							>
-								{reviewed[diff.path] ? "Revisado ✓" : "Marcar revisado"}
+								<div className="review-rail-item-top">
+									<FileDiff size={13} />
+									<span className="review-rail-name">{basename}</span>
+									<span className="mono review-rail-counts">
+										<span className="add">+{diff.add}</span> <span className="del">−{diff.del}</span>
+									</span>
+								</div>
+								<div className="review-rail-item-meta">
+									<span className="mono">{diff.status}</span>
+									<span>{reviewed[diff.path] ? "Revisado" : "Pendente"}</span>
+								</div>
 							</button>
-						</div>
-						{open === diff.path ? (
-							<div className={`review-body${sideBySide ? " is-split" : ""}`}>
-								{diff.hunks.map((hunk, hunkIndex) => (
-									<div key={hunkIndex} className="review-hunk">
-										<div className="review-hunk-head mono">
-											@@ −{hunk.oldStart},{hunk.oldLines} +{hunk.newStart},{hunk.newLines} @@
-										</div>
-										{sideBySide ? (
-											<div className="review-split">
-												<div className="review-side">
-													{hunk.lines.filter((line) => line.kind !== "+").map((line, index) => (
-														<div key={index} className={`diff-line ${line.kind === "-" ? "del" : ""}`}>
-															<span className="diff-c">{line.text}</span>
-														</div>
-													))}
-												</div>
-												<div className="review-side">
-													{hunk.lines.filter((line) => line.kind !== "-").map((line, index) => (
-														<div key={index} className={`diff-line ${line.kind === "+" ? "add" : ""}`}>
-															<span className="diff-c">{line.text}</span>
-														</div>
-													))}
-												</div>
-											</div>
-										) : (
-											hunk.lines.map((line, index) => (
-												<div key={index} className={`diff-line ${line.kind === "+" ? "add" : line.kind === "-" ? "del" : ""}`}>
-													<span className="diff-c">{line.text}</span>
-												</div>
-											))
-										)}
-										{wordLevel && !sideBySide
-											? pairedLines(hunk)
-													.filter((pair) => pair.before && pair.after)
-													.slice(0, 6)
-													.map((pair, index) => <WordDiff key={index} before={pair.before} after={pair.after} />)
-											: null}
-									</div>
-								))}
-							</div>
-						) : null}
+						);
+					})}
+				</div>
+				<div className="review-rail-checkpoints">
+					<div className="review-rail-cp-head">
+						<History size={12} />
+						<span>Checkpoints ({checkpoints.length}/12)</span>
 					</div>
-				))}
+					{checkpoints.length === 0 ? (
+						<div className="review-rail-cp-empty">Nenhum checkpoint ainda.</div>
+					) : (
+						checkpoints.slice(0, 12).map((checkpoint) => (
+							<div key={checkpoint.entryId} className="review-rail-cp-row">
+								<span className="mono">{new Date(checkpoint.createdAt).toLocaleTimeString("pt-BR")}</span>
+								<span className="cds-badge cds-badge--mono" data-outline>{checkpoint.files} arq.</span>
+								<button className="btn btn--ghost btn--sm" onClick={() => void rewind(checkpoint.entryId)} type="button">Rewind</button>
+							</div>
+						))
+					)}
+				</div>
 			</div>
 
-			{checkpoints.length > 0 ? (
-				<div className="cds-section">
-					<h4>Checkpoints (rewind até aqui)</h4>
-					{checkpoints.slice(0, 12).map((checkpoint) => (
-						<div key={checkpoint.entryId} className="cds-row" data-static>
-							<span className="mono cds-row-main">{new Date(checkpoint.createdAt).toLocaleTimeString("pt-BR")}</span>
-							<span className="cds-badge cds-badge--mono" data-outline>{checkpoint.files} arq.</span>
-							<button className="btn btn--ghost btn--sm" onClick={() => void rewind(checkpoint.entryId)} type="button">Rewind</button>
+			<div className="review-main">
+				{!activeDiff ? (
+					<div className="cds-empty">Selecione um arquivo à esquerda para inspecionar o diff.</div>
+				) : (
+					<>
+						<div className="review-main-head">
+							<div className="review-main-title">
+								<b className="mono">{activeDiff.path}</b>
+								<span className="review-main-sub mono">
+									Sessão vs. disco · <span className="add">+{activeDiff.add}</span> / <span className="del">−{activeDiff.del}</span>
+								</span>
+							</div>
+							<div className="review-main-actions">
+								<div className="cds-segmented">
+									<button aria-pressed={sideBySide} onClick={() => setSideBySide((v) => !v)} type="button">
+										<Columns2 size={12} /> Lado a lado
+									</button>
+									<button aria-pressed={wordLevel} onClick={() => setWordLevel((v) => !v)} type="button">
+										<SplitSquareHorizontal size={12} /> Palavra
+									</button>
+								</div>
+								<button className="btn btn--ghost btn--sm" onClick={() => void showBlame(activeDiff.path)} type="button">
+									<UserCheck size={12} /> Blame
+								</button>
+								<button className="btn btn--ghost btn--sm" onClick={() => void showConflict(activeDiff.path)} type="button">
+									<AlertTriangle size={12} /> Conflito
+								</button>
+								{confirmReject === activeDiff.path ? (
+									<>
+										<button
+											className="btn btn--danger btn--sm"
+											onClick={() => {
+												setConfirmReject(null);
+												void reject(activeDiff);
+											}}
+											type="button"
+										>
+											Confirmar reversão
+										</button>
+										<button className="btn btn--ghost btn--sm" onClick={() => setConfirmReject(null)} type="button">Cancelar</button>
+									</>
+								) : (
+									<button className="btn btn--sm" onClick={() => setConfirmReject(activeDiff.path)} type="button">
+										<RotateCcw size={12} /> Reverter
+									</button>
+								)}
+								<button
+									className={`btn btn--sm ${reviewed[activeDiff.path] ? "btn--ghost" : "btn--primary"}`}
+									onClick={() => {
+										setReviewed((prev) => ({ ...prev, [activeDiff.path]: !prev[activeDiff.path] }));
+										setMessage(reviewed[activeDiff.path] ? `${activeDiff.path}: revisão reaberta` : `${activeDiff.path}: marcado como revisado`);
+									}}
+									type="button"
+								>
+									<Check size={12} />
+									<span>{reviewed[activeDiff.path] ? "Revisado" : "Marcar revisado"}</span>
+								</button>
+							</div>
 						</div>
-					))}
-				</div>
-			) : null}
+						<div className={`review-body review-main-body${sideBySide ? " is-split" : ""}`}>
+							{sideBySide ? (
+								<div className="review-split-headers">
+									<span>Disco (Anterior)</span>
+									<span>Sessão (Proposto)</span>
+								</div>
+							) : null}
+							{activeDiff.hunks.map((hunk, hunkIndex) => (
+								<div key={hunkIndex} className="review-hunk">
+									<div className="review-hunk-head mono">
+										@@ −{hunk.oldStart},{hunk.oldLines} +{hunk.newStart},{hunk.newLines} @@
+									</div>
+									{sideBySide ? (
+										<div className="review-split">
+											<div className="review-side">
+												{hunk.lines.filter((line) => line.kind !== "+").map((line, index) => (
+													<div key={index} className={`diff-line ${line.kind === "-" ? "del" : ""}`}>
+														<span className="diff-c">{line.text}</span>
+													</div>
+												))}
+											</div>
+											<div className="review-side">
+												{hunk.lines.filter((line) => line.kind !== "-").map((line, index) => (
+													<div key={index} className={`diff-line ${line.kind === "+" ? "add" : ""}`}>
+														<span className="diff-c">{line.text}</span>
+													</div>
+												))}
+											</div>
+										</div>
+									) : (
+										hunk.lines.map((line, index) => (
+											<div key={index} className={`diff-line ${line.kind === "+" ? "add" : line.kind === "-" ? "del" : ""}`}>
+												<span className="diff-c">{line.text}</span>
+											</div>
+										))
+									)}
+									{wordLevel && !sideBySide
+										? pairedLines(hunk)
+												.filter((pair) => pair.before && pair.after)
+												.slice(0, 6)
+												.map((pair, index) => <WordDiff key={index} before={pair.before} after={pair.after} />)
+										: null}
+								</div>
+							))}
+						</div>
+					</>
+				)}
 			</div>
 
 			{blame ? (
@@ -263,7 +316,9 @@ export function ReviewPanel({ run, cwd, sessionId }: { run: Run; cwd: string; se
 					<div className="panel-head">
 						<b className="mono">{blame.path}</b>
 						<span className="spacer" />
-						<button className="btn btn--ghost btn--sm" onClick={() => setBlame(null)} type="button">Fechar</button>
+						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => setBlame(null)} type="button" aria-label="Fechar blame">
+							<X size={14} />
+						</button>
 					</div>
 					<div className="blame-list">
 						{blame.lines.slice(0, 400).map((line) => (
@@ -284,9 +339,11 @@ export function ReviewPanel({ run, cwd, sessionId }: { run: Run; cwd: string; se
 					<div className="panel-head">
 						<b className="mono">{conflict.path}</b>
 						<span className="spacer" />
-						<button className="btn btn--sm" onClick={() => void resolve("ours")} type="button">Ficar com ours</button>
-						<button className="btn btn--sm" onClick={() => void resolve("theirs")} type="button">Ficar com theirs</button>
-						<button className="btn btn--ghost btn--sm" onClick={() => setConflict(null)} type="button">Fechar</button>
+						<button className="btn btn--sm" onClick={() => void resolve("ours")} type="button">Manter nosso (ours)</button>
+						<button className="btn btn--sm" onClick={() => void resolve("theirs")} type="button">Aceitar deles (theirs)</button>
+						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => setConflict(null)} type="button" aria-label="Fechar conflito">
+							<X size={14} />
+						</button>
 					</div>
 					{conflict.hasMarkers ? (
 						<div className="review-split">

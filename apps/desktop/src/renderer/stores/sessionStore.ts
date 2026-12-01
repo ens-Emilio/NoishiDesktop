@@ -1,4 +1,5 @@
 import type { AgentEvent, DesktopEnv, ExtensionUiRequest, SessionState } from "@noishi/rpc-bridge";
+import { getPlatformBridge } from "@noishi/platform";
 import { createStore, useStore } from "./createStore.js";
 import { panelStore } from "./panelStore.js";
 
@@ -159,7 +160,7 @@ export function handleSessionEvent(
 			sessionStore.setState((prev) => {
 				const [next, ...rest] = prev.queued;
 				if (!next) return { ...prev, queued: rest };
-				void window.noishi.runSessionCommand({ type: "followUp", message: next });
+				void getPlatformBridge().runSessionCommand({ type: "followUp", message: next });
 				return {
 					...prev,
 					queued: rest,
@@ -183,7 +184,7 @@ export function handleExtensionUiRequest(request: ExtensionUiRequest): void {
 	switch (request.method) {
 		case "notify":
 			pushBlock({ kind: "error", id: nextBlockId(), message: request.message ?? "", info: request.notifyType !== "error" });
-			window.noishi.answerExtensionUi({ id: request.id, cancelled: true });
+			getPlatformBridge().answerExtensionUi({ id: request.id, cancelled: true });
 			break;
 		case "confirm":
 		case "input":
@@ -210,6 +211,6 @@ export function handleExtensionUiRequest(request: ExtensionUiRequest): void {
 			});
 			break;
 		default:
-			window.noishi.answerExtensionUi({ id: request.id, cancelled: true });
+			getPlatformBridge().answerExtensionUi({ id: request.id, cancelled: true });
 	}
 }

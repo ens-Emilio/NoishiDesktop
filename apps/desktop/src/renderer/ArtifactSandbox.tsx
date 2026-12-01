@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Code2, Eye, Shield, Wrench } from "lucide-react";
 
 export type ArtifactRevision = {
 	version: string;
@@ -58,42 +59,72 @@ export function ArtifactSandbox({ title, kind, revisions, onFixError }: Artifact
 	}, []);
 
 	return (
-		<div className="artifact-sandbox" style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-			<div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
-				<strong>{title}</strong>
-				<select
-					aria-label="Versão do Artifact"
-					value={selectedIdx}
-					onChange={(e) => setSelectedIdx(Number(e.target.value))}
-				>
-					{revisions.map((rev, idx) => (
-						<option key={rev.version} value={idx}>
-							{rev.version}
-						</option>
-					))}
-				</select>
-				{previous && (
-					<button type="button" onClick={() => setShowDiff((d) => !d)}>
-						{showDiff ? "Preview" : "Diff"}
-					</button>
-				)}
+		<div className="artifact-sandbox">
+			<div className="artifact-topbar">
+				<div className="artifact-topbar-left">
+					<Shield size={14} style={{ color: "var(--accent)" }} />
+					<div className="artifact-topbar-meta">
+						<strong>{title}</strong>
+						<span className="mono artifact-csp">iframe sandbox="allow-scripts" · CSP restritiva · sem acesso ao host_http</span>
+					</div>
+				</div>
+				<div className="artifact-topbar-right">
+					<select
+						className="field artifact-rev-select"
+						aria-label="Versão do Artifact"
+						value={selectedIdx}
+						onChange={(e) => setSelectedIdx(Number(e.target.value))}
+					>
+						{revisions.map((rev, idx) => (
+							<option key={rev.version} value={idx}>
+								{rev.version}
+							</option>
+						))}
+					</select>
+					<div className="cds-segmented" role="tablist" aria-label="Modo de visualização do artifact">
+						<button type="button" role="tab" aria-selected={!showDiff} aria-pressed={!showDiff} onClick={() => setShowDiff(false)}>
+							<Eye size={12} /> Preview
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={showDiff}
+							aria-pressed={showDiff}
+							disabled={!previous}
+							onClick={() => setShowDiff(true)}
+						>
+							<Code2 size={12} /> Diff
+						</button>
+					</div>
+				</div>
 			</div>
 
 			{runtimeError && (
-				<div role="alert" style={{ padding: "8px 12px", background: "var(--danger-bg, #3b1219)", color: "#ffb4b4", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-					<pre style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 12 }}>{runtimeError}</pre>
+				<div className="banner banner--danger artifact-err" role="alert">
+					<AlertTriangle size={15} style={{ color: "var(--danger)", flexShrink: 0 }} />
+					<div className="grow">
+						<strong>Erro em runtime capturado na sandbox</strong>
+						<pre className="artifact-err-pre">{runtimeError}</pre>
+					</div>
 					{onFixError && (
-						<button type="button" onClick={() => onFixError(runtimeError)}>
-							Corrigir erro com Noishi
+						<button className="btn btn--danger btn--sm" type="button" onClick={() => onFixError(runtimeError)}>
+							<Wrench size={12} />
+							<span>Corrigir erro com Noishi</span>
 						</button>
 					)}
 				</div>
 			)}
 
 			{showDiff && previous ? (
-				<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: 12, overflow: "auto", flex: 1 }}>
-					<pre style={{ margin: 0, fontSize: 12, whiteSpace: "pre-wrap" }}>{previous.content}</pre>
-					<pre style={{ margin: 0, fontSize: 12, whiteSpace: "pre-wrap" }}>{current.content}</pre>
+				<div className="artifact-diff-grid">
+					<div className="artifact-diff-col">
+						<div className="artifact-diff-head mono">Base: {previous.version}</div>
+						<pre>{previous.content}</pre>
+					</div>
+					<div className="artifact-diff-col">
+						<div className="artifact-diff-head mono">Atual: {current.version}</div>
+						<pre>{current.content}</pre>
+					</div>
 				</div>
 			) : (
 				<iframe
@@ -101,7 +132,7 @@ export function ArtifactSandbox({ title, kind, revisions, onFixError }: Artifact
 					title={title}
 					sandbox="allow-scripts"
 					srcDoc={srcDoc}
-					style={{ border: 0, width: "100%", flex: 1, background: "#fff" }}
+					className="artifact-frame"
 				/>
 			)}
 		</div>

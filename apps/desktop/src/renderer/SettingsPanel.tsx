@@ -187,29 +187,44 @@ export function SettingsPanel({ run, onPrefs }: { run: Run; onPrefs: (prefs: Pre
 				<h4>Aparência</h4>
 				<div className="cds-field-row">
 					<span>Tema base</span>
-					<select
-						className="field"
-						value={prefs.theme}
-						onChange={(e) => void patch({ theme: e.target.value })}
-						aria-label="Tema base"
-					>
-						<option value="system">sistema</option>
-						<option value="dark">escuro</option>
-						<option value="light">claro</option>
-					</select>
+					<div className="cds-segmented" role="radiogroup" aria-label="Tema base">
+						{(
+							[
+								{ id: "system", label: "Sistema" },
+								{ id: "dark", label: "Escuro" },
+								{ id: "light", label: "Claro" },
+							] as const
+						).map((opt) => (
+							<button
+								key={opt.id}
+								type="button"
+								role="radio"
+								aria-checked={prefs.theme === opt.id}
+								aria-pressed={prefs.theme === opt.id}
+								onClick={() => void patch({ theme: opt.id })}
+							>
+								{opt.label}
+							</button>
+						))}
+					</div>
 				</div>
 				<div className="cds-field-row">
 					<span>Zoom</span>
-					<input
-						className="field"
-						type="number"
-						min={-3}
-						max={5}
-						step={0.5}
-						value={prefs.zoomLevel}
-						onChange={(e) => void run({ type: "setZoom", level: Number(e.target.value) })}
-						aria-label="Nível de zoom"
-					/>
+					<div className="settings-zoom-row">
+						<input
+							className="settings-range"
+							type="range"
+							min={-3}
+							max={5}
+							step={0.5}
+							value={prefs.zoomLevel}
+							onChange={(e) => void run({ type: "setZoom", level: Number(e.target.value) })}
+							aria-label="Nível de zoom"
+						/>
+						<span className="mono settings-zoom-val">
+							{prefs.zoomLevel > 0 ? `+${prefs.zoomLevel}` : prefs.zoomLevel} ({Math.round((1 + prefs.zoomLevel * 0.04) * 100)}%)
+						</span>
+					</div>
 				</div>
 				<div className="cds-field-row">
 					<span>Tema customizado</span>

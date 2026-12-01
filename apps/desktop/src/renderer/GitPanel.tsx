@@ -1,11 +1,9 @@
 /**
  * Git panel: status, staging, commit, worktrees and per-session commit.
- *
- * Everything is a thin view over the main-process git service; the panel never
- * runs git itself. A non-repository cwd renders as a single line, not an error.
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { FolderGit2, GitBranch, GitCommitHorizontal, Minus, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { SessionCommand, SessionCommandResult } from "@noishi/rpc-bridge";
 
 type GitFile = { path: string; status: string; staged: boolean };
@@ -22,7 +20,6 @@ type Worktree = { path: string; branch: string | null; head: string | null };
 
 type Run = (command: SessionCommand) => Promise<SessionCommandResult>;
 
-/** Tom do badge por status git — cor só onde significa estado. */
 const TONE: Record<string, string> = { M: "warn", A: "ok", D: "danger", U: "danger", "?": "accent" };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -106,19 +103,26 @@ export function GitPanel({ run, cwd, sessionId }: { run: Run; cwd: string; sessi
 
 	if (status && !status.isRepo) return <div className="panel-empty">Este projeto não é um repositório git.</div>;
 
+	const stagedFiles = status?.files.filter((f) => f.staged) ?? [];
+	const unstagedFiles = status?.files.filter((f) => !f.staged) ?? [];
+
 	return (
 		<div className="cds-panel">
 			<div className="cds-panel-head">
-				<b>Git</b>
-				<span className="cds-badge cds-badge--mono" data-outline>
-					{status?.branch ?? "—"}
-					{status?.upstream ? ` → ${status.upstream}` : ""}
-				</span>
+				<GitBranch size={14} style={{ color: "var(--accent)" }} />
+				<b>{status?.branch ?? "Git"}</b>
+				{status?.upstream ? <span className="cds-badge cds-badge--mono" data-outline>{status.upstream}</span> : null}
 				{status && (status.ahead || status.behind) ? (
 					<span className="cds-badge cds-badge--mono" data-tone="accent">↑{status.ahead} ↓{status.behind}</span>
 				) : null}
+				<span className="cds-badge cds-badge--mono" data-outline>{status?.files.length ?? 0} alterados</span>
 				<div className="cds-toolbar">
-					<button className="btn btn--ghost btn--sm" onClick={() => void load()} type="button">Atualizar</button>
+					<button className="btn btn--sm" onClick={() => void worktree()} disabled={!sessionId} type="button">
+						<FolderGit2 size={13} /> Worktree
+					</button>
+					<button className="btn btn--ghost btn--sm" onClick={() => void load()} type="button">
+						<RefreshCw size={12} /> Atualizar
+					</button>
 				</div>
 			</div>
 			{note ? <div className="panel-note">{note}</div> : null}
@@ -127,67 +131,98 @@ export function GitPanel({ run, cwd, sessionId }: { run: Run; cwd: string; sessi
 					className="field"
 					value={message}
 					onChange={(e) => setMessage(e.target.value)}
-					placeholder="mensagem do commit"
+					placeholder={`Mensagem de commit (${stagedFiles.length} em stage)`}
 					aria-label="Mensagem do commit"
 					onKeyDown={(e) => {
 						if (e.key === "Enter") void commit();
 					}}
 				/>
-				<button className="btn btn--primary btn--sm" onClick={() => void commit()} disabled={!message.trim()} type="button">Commit</button>
-				<button className="btn btn--sm" onClick={() => void commitSession()} disabled={!sessionId} type="button">Commit da sessão</button>
-				<button className="btn btn--ghost btn--sm" onClick={() => void worktree()} disabled={!sessionId} type="button">Worktree</button>
+				<button className="btn btn--sm" onClick={() => void commitSession()} disabled={!sessionId} type="button">
+					<Sparkles size={12} /> Commit da sessão
+				</button>
+				<button className="btn btn--primary btn--sm" onClick={() => void commit()} disabled={!message.trim()} type="button">
+					<GitCommitHorizontal size={13} /> Commit
+				</button>
 			</div>
 			<div className="cds-panel-body">
-				{status?.files.length === 0 ? <div className="cds-empty">Árvore limpa.</div> : null}
-				{status?.files.map((file) => (
-					<div key={`${file.path}-${file.staged}`} className="cds-row">
-						<button className="git-path mono cds-row-main" onClick={() => void showDiff(file.path, file.staged)} type="button" title="Ver diff">
-							{file.path}
-						</button>
-						<span className="cds-badge" data-tone={TONE[file.status] ?? "neutral"}>{STATUS_LABEL[file.status] ?? file.status}</span>
-						<span className="cds-badge cds-badge--mono" data-outline>{file.staged ? "staged" : "worktree"}</span>
-						<button className="btn btn--ghost btn--sm" onClick={() => void stage(file.path, file.staged)} type="button">
-							{file.staged ? "Unstage" : "Stage"}
-						</button>
-						{!file.staged ? (
-							confirmDiscard === file.path ? (
-								<>
-									<button
-										className="btn btn--danger btn--sm"
-										onClick={() => {
-											setConfirmDiscard(null);
-											void discard(file.path);
-										}}
-										type="button"
-									>
-										Confirmar
-									</button>
-									<button className="btn btn--ghost btn--sm" onClick={() => setConfirmDiscard(null)} type="button">Cancelar</button>
-								</>
-							) : (
-								<button className="btn btn--ghost btn--sm" onClick={() => setConfirmDiscard(file.path)} type="button">Descartar</button>
-							)
-						) : null}
-					</div>
-				))}
-			</div>
-			{worktrees.length > 1 ? (
-				<div className="cds-section">
-					<h4>Worktrees</h4>
-					{worktrees.map((tree) => (
-						<div key={tree.path} className="cds-row" data-static>
-							<span className="mono cds-row-main">{tree.path}</span>
-							<span className="cds-badge cds-badge--mono" data-outline>{tree.branch ?? "(detached)"}</span>
+				<div className="git-two-col">
+					<section className="git-col">
+						<div className="git-col-head">
+							<span>Em Stage</span>
+							<span className="cds-badge cds-badge--mono" data-outline>{stagedFiles.length}</span>
 						</div>
-					))}
+						{stagedFiles.length === 0 ? <div className="cds-empty">Nenhum arquivo em stage.</div> : null}
+						{stagedFiles.map((file) => (
+							<div key={`s-${file.path}`} className="cds-row">
+								<button className="git-path mono cds-row-main" onClick={() => void showDiff(file.path, true)} type="button" title="Ver diff">
+									{file.path}
+								</button>
+								<span className="cds-badge" data-tone={TONE[file.status] ?? "neutral"}>{STATUS_LABEL[file.status] ?? file.status}</span>
+								<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void stage(file.path, true)} type="button" title="Remover do stage" aria-label={`Unstage ${file.path}`}>
+									<Minus size={12} />
+								</button>
+							</div>
+						))}
+					</section>
+					<section className="git-col">
+						<div className="git-col-head">
+							<span>Alterações não preparadas</span>
+							<span className="cds-badge cds-badge--mono" data-outline>{unstagedFiles.length}</span>
+						</div>
+						{unstagedFiles.length === 0 ? <div className="cds-empty">Working tree limpo.</div> : null}
+						{unstagedFiles.map((file) => (
+							<div key={`u-${file.path}`} className="cds-row">
+								<button className="git-path mono cds-row-main" onClick={() => void showDiff(file.path, false)} type="button" title="Ver diff">
+									{file.path}
+								</button>
+								<span className="cds-badge" data-tone={TONE[file.status] ?? "neutral"}>{STATUS_LABEL[file.status] ?? file.status}</span>
+								<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void stage(file.path, false)} type="button" title="Adicionar ao stage" aria-label={`Stage ${file.path}`}>
+									<Plus size={12} />
+								</button>
+								{confirmDiscard === file.path ? (
+									<>
+										<button
+											className="btn btn--danger btn--sm"
+											onClick={() => {
+												setConfirmDiscard(null);
+												void discard(file.path);
+											}}
+											type="button"
+										>
+											Confirmar
+										</button>
+										<button className="btn btn--ghost btn--sm" onClick={() => setConfirmDiscard(null)} type="button">Cancelar</button>
+									</>
+								) : (
+									<button className="btn btn--ghost btn--icon btn--sm" onClick={() => setConfirmDiscard(file.path)} type="button" title="Descartar alterações" aria-label={`Descartar ${file.path}`}>
+										<Trash2 size={12} />
+									</button>
+								)}
+							</div>
+						))}
+					</section>
 				</div>
-			) : null}
+				{worktrees.length > 0 ? (
+					<div className="cds-section">
+						<h4>Worktrees ({worktrees.length})</h4>
+						{worktrees.map((tree) => (
+							<div key={tree.path} className="cds-row" data-static>
+								<span className="mono cds-row-main">{tree.path}</span>
+								{tree.head ? <span className="mono" style={{ color: "var(--fg-faint)" }}>{tree.head.slice(0, 7)}</span> : null}
+								<span className="cds-badge cds-badge--mono" data-outline>{tree.branch ?? "(detached)"}</span>
+							</div>
+						))}
+					</div>
+				) : null}
+			</div>
 			{diff ? (
 				<div className="panel-sheet">
 					<div className="panel-head">
 						<b className="mono">{diff.path}</b>
 						<span className="spacer" />
-						<button className="btn btn--ghost btn--sm" onClick={() => setDiff(null)} type="button">Fechar</button>
+						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => setDiff(null)} type="button" aria-label="Fechar diff">
+							<X size={14} />
+						</button>
 					</div>
 					<pre className="git-diff">{diff.text || "(sem diferenças)"}</pre>
 				</div>

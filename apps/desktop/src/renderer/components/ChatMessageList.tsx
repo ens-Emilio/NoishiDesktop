@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Check, ChevronRight, Copy, FilePenLine, GitFork, Info, Pencil, Terminal } from "lucide-react";
 import { getCachedMarkdown, renderMarkdownAsync } from "../markdownWorkerClient.js";
 import type { ChatBlock } from "../stores/sessionStore.js";
 
@@ -96,41 +97,42 @@ const MarkdownBody = memo(function MarkdownBody({ content, onCopy }: { content: 
 
 const ToolBlock = memo(function ToolBlock({
 	block,
-	terminalIcon,
 }: {
 	block: Extract<ChatBlock, { kind: "tool" }>;
-	terminalIcon: React.ReactNode;
 }) {
 	const diff = useMemo(() => (block.streaming ? null : diffFromTool(block.toolName, block.args)), [block.args, block.streaming, block.toolName]);
+	const isFileTool = block.toolName === "edit" || block.toolName === "write";
+
 	return (
-		<div className="toolcall">
-			<div className="tool-head">
-				{terminalIcon}
+		<details className={`toolcall${block.streaming ? " streaming-shimmer" : ""}`} open={Boolean(diff || block.streaming)}>
+			<summary className="tool-head">
+				<ChevronRight size={13} className="activity-chevron" />
+				{isFileTool ? <FilePenLine size={13} /> : <Terminal size={13} />}
 				<span className="toolname">{block.toolName}</span>
+				{diff?.file ? <span className="mono tool-file">{diff.file}</span> : null}
+				{diff ? (
+					<span className="tool-diff-counts mono">
+						<span className="add">+{diff.add}</span>
+						<span className="del">−{diff.del}</span>
+					</span>
+				) : null}
 				<span className={`tool-state ${block.streaming ? "is-live" : "is-ok"}`}>
 					{block.streaming ? "executando…" : "concluído"}
 				</span>
-			</div>
+			</summary>
 			{diff ? (
-				<>
-					<div className="tool-meta">
-						<span>{diff.file || "arquivo"}</span>
-						<span className="add">+{diff.add}</span>
-						<span className="del">−{diff.del}</span>
-					</div>
-					<div className="diff">
-						{diff.lines.map((line, index) => (
-							<div key={index} className={`diff-line ${line.kind}`}>
-								<span className="diff-n">{line.n}</span>
-								<span className="diff-c">{line.text}</span>
-							</div>
-						))}
-					</div>
-				</>
+				<div className="diff">
+					{diff.lines.map((line, index) => (
+						<div key={index} className={`diff-line ${line.kind}`}>
+							<span className="diff-n">{line.n}</span>
+							<span className="diff-c">{line.text}</span>
+						</div>
+					))}
+				</div>
 			) : block.args || block.output ? (
 				<pre>{block.args}{block.output}</pre>
 			) : null}
-		</div>
+		</details>
 	);
 });
 
@@ -139,67 +141,92 @@ export const ChatBlockRow = memo(function ChatBlockRow({
 	onFork,
 	onCopy,
 	onEdit,
-	icons,
 }: {
 	block: ChatBlock;
 	onFork: (entryId: string) => void;
 	onCopy: (text: string) => void;
 	onEdit: (blockId: number, content: string) => void;
-	icons: { fork: React.ReactNode; copy: React.ReactNode; edit: React.ReactNode; terminal: React.ReactNode };
+	icons?: { fork: React.ReactNode; copy: React.ReactNode; edit: React.ReactNode; terminal: React.ReactNode };
 }) {
+	const [copied, setCopied] = useState(false);
+
 	switch (block.kind) {
 		case "text":
 			if (block.role === "user") {
 				return (
 					<div className="row user">
-						<div className="bubble">{block.content}</div>
+						<div className="bubble">
+							<div>{block.content}</div>
+							<div className="bubble-meta">Você</div>
+						</div>
 					</div>
 				);
 			}
 			return (
 				<div className="row assistant msg-stack">
-					<div>
+					<div className="msg-body">
+						<div className="msg-header">
+							<span className="msg-author">Noishi</span>
+							{!block.streaming ? (
+								<div className="msg-tools">
+									<button
+										className="btn btn--ghost btn--sm"
+										onClick={() => { if (block.entryId) onFork(block.entryId); }}
+										disabled={!block.entryId}
+										title={block.entryId ? "Fork desta mensagem" : "Sem entry id"}
+										type="button"
+									>
+										<GitFork size={12} />
+										<span>Fork daqui</span>
+									</button>
+									<button
+										className="btn btn--ghost btn--sm"
+										onClick={() => {
+											onCopy(block.content);
+											setCopied(true);
+											window.setTimeout(() => setCopied(false), 1300);
+										}}
+										title="Copiar resposta"
+										type="button"
+									>
+										{copied ? <Check size={12} /> : <Copy size={12} />}
+										<span>{copied ? "Copiado" : "Copiar"}</span>
+									</button>
+									<button
+										className="btn btn--ghost btn--sm"
+										onClick={() => onEdit(block.id, block.content)}
+										title="Editar e reenviar"
+										type="button"
+									>
+										<Pencil size={12} />
+										<span>Editar</span>
+									</button>
+								</div>
+							) : null}
+						</div>
 						<MarkdownBody content={block.content} onCopy={onCopy} />
 						{block.streaming ? <span className="cursor" /> : null}
-						{!block.streaming ? (
-							<div className="msg-tools">
-								<button
-									className="btn btn--ghost btn--sm"
-									onClick={() => { if (block.entryId) onFork(block.entryId); }}
-									disabled={!block.entryId}
-									title={block.entryId ? "Fork desta mensagem" : "Sem entry id"}
-									type="button"
-								>
-									{icons.fork}
-									Fork daqui
-								</button>
-								<button className="btn btn--ghost btn--icon btn--sm" onClick={() => onCopy(block.content)} title="Copiar" aria-label="Copiar resposta" type="button">
-									{icons.copy}
-								</button>
-								<button
-									className="btn btn--ghost btn--icon btn--sm"
-									onClick={() => onEdit(block.id, block.content)}
-									title="Editar"
-									aria-label="Editar e reenviar"
-									type="button"
-								>
-									{icons.edit}
-								</button>
-							</div>
-						) : null}
 					</div>
 				</div>
 			);
 		case "thinking":
 			return (
 				<details className="thinking">
-					<summary>{block.streaming ? "pensando…" : "raciocínio"}</summary>
+					<summary>
+						<ChevronRight size={13} className="activity-chevron" />
+						<span>{block.streaming ? "Raciocinando…" : "Raciocínio"}</span>
+					</summary>
 					<pre>{block.content}</pre>
 				</details>
 			);
 		case "tool":
-			return <ToolBlock block={block} terminalIcon={icons.terminal} />;
+			return <ToolBlock block={block} />;
 		case "error":
-			return <div className={`error${block.info ? " is-info" : ""}`}>{block.message}</div>;
+			return (
+				<div className={`banner ${block.info ? "banner--info" : "banner--danger"}`} role={block.info ? "status" : "alert"}>
+					{block.info ? <Info size={14} /> : <AlertTriangle size={14} />}
+					<span className="grow">{block.message}</span>
+				</div>
+			);
 	}
 });

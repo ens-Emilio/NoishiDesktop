@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
 import type { ExtensionUiRequest, ExtensionUiResponse } from "@noishi/rpc-bridge";
 
 export function DialogLayer({
@@ -26,17 +27,41 @@ export function DialogLayer({
 	const placeholder = "placeholder" in dialog ? dialog.placeholder : undefined;
 	const prefill = "prefill" in dialog ? dialog.prefill : undefined;
 	const title = "title" in dialog ? dialog.title ?? "Aprovação" : "Aprovação";
+	const hint =
+		dialog.method === "editor"
+			? "Cmd/Ctrl+Enter confirma · Esc cancela"
+			: "Enter confirma · Esc cancela";
 
 	return (
-		<div className="dialog-layer">
+		<div
+			className="dialog-layer"
+			onClick={(e) => {
+				if (e.target === e.currentTarget) onAnswer({ id: dialog.id, cancelled: true });
+			}}
+		>
 			<div className="dialog" role="dialog" aria-modal="true" aria-label={title}>
-				<h4 className="dialog-title">{title}</h4>
+				<div className="dialog-head">
+					<h4 className="dialog-title">{title}</h4>
+					<button
+						type="button"
+						className="btn btn--ghost btn--icon btn--sm"
+						onClick={() => onAnswer({ id: dialog.id, cancelled: true })}
+						aria-label="Fechar diálogo"
+					>
+						<X size={14} />
+					</button>
+				</div>
 				{"message" in dialog && dialog.message ? <p className="dialog-message">{dialog.message}</p> : null}
 				{options?.length ? (
-					<div className="dialog-chips">
+					<div className="dialog-options" role="radiogroup" aria-label={title}>
 						{options.map((option) => (
-							<button key={option} className="chip chip--mono" type="button" onClick={() => onAnswer({ id: dialog.id, value: option })}>
-								{option}
+							<button
+								key={option}
+								className="dialog-option-card"
+								type="button"
+								onClick={() => onAnswer({ id: dialog.id, value: option })}
+							>
+								<span className="mono">{option}</span>
 							</button>
 						))}
 					</div>
@@ -69,42 +94,45 @@ export function DialogLayer({
 					/>
 				) : null}
 				<div className="dialog-actions">
-					{dialog.method === "confirm" ? (
-						<>
-							<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, confirmed: false })}>Recusar</button>
-							<button className="btn btn--primary" type="button" onClick={() => onAnswer({ id: dialog.id, confirmed: true })}>Aprovar</button>
-						</>
-					) : dialog.method === "editor" ? (
-						<>
+					<span className="dialog-hint">{hint}</span>
+					<div className="dialog-btns">
+						{dialog.method === "confirm" ? (
+							<>
+								<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, confirmed: false })}>Recusar</button>
+								<button className="btn btn--primary" type="button" onClick={() => onAnswer({ id: dialog.id, confirmed: true })}>Aprovar</button>
+							</>
+						) : dialog.method === "editor" ? (
+							<>
+								<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, cancelled: true })}>Cancelar</button>
+								<button
+									className="btn btn--primary"
+									type="button"
+									onClick={() => {
+										const value = textareaRef.current?.value.trim();
+										if (value) onAnswer({ id: dialog.id, value });
+									}}
+								>
+									Salvar e reenviar
+								</button>
+							</>
+						) : dialog.method === "input" ? (
+							<>
+								<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, cancelled: true })}>Cancelar</button>
+								<button
+									className="btn btn--primary"
+									type="button"
+									onClick={() => {
+										const value = inputRef.current?.value.trim();
+										if (value) onAnswer({ id: dialog.id, value });
+									}}
+								>
+									Salvar
+								</button>
+							</>
+						) : (
 							<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, cancelled: true })}>Cancelar</button>
-							<button
-								className="btn btn--primary"
-								type="button"
-								onClick={() => {
-									const value = textareaRef.current?.value.trim();
-									if (value) onAnswer({ id: dialog.id, value });
-								}}
-							>
-								Salvar e reenviar
-							</button>
-						</>
-					) : dialog.method === "input" ? (
-						<>
-							<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, cancelled: true })}>Cancelar</button>
-							<button
-								className="btn btn--primary"
-								type="button"
-								onClick={() => {
-									const value = inputRef.current?.value.trim();
-									if (value) onAnswer({ id: dialog.id, value });
-								}}
-							>
-								Salvar
-							</button>
-						</>
-					) : (
-						<button className="btn" type="button" onClick={() => onAnswer({ id: dialog.id, cancelled: true })}>Cancelar</button>
-					)}
+						)}
+					</div>
 				</div>
 			</div>
 		</div>

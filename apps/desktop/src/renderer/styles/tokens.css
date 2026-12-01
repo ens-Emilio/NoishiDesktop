@@ -1,129 +1,206 @@
-/* ============================================================
-   Noishi · design tokens
-   Fonte: noishi-design-system.html v1.0
-   Regra: elemento que CONTÉM conteúdo sobe de superfície;
-   elemento que FLUTUA sobe e ganha sombra.
-   ============================================================ */
+/* NoishiDesktop Clean Liquid Glass — Design Tokens
+ * Core surfaces, optical glass surfaces, Murasaki accent, WCAG AA semantic signals,
+ * specular shadows, typography, radii, motion, and layout.
+ */
 
-:root {
-	/* superfícies (do mais fundo ao mais alto) */
-	--bg-canvas: #14121a;
-	--bg-window: #1a1820;
-	--bg-surface: #211e29;
-	--bg-elevated: #2a2633;
-	--bg-inset: #15131b;
-	--bg-hover: #2d2937;
-	--bg-active: #363041;
+:root,
+[data-theme="dark"] {
+  /* Core Surfaces */
+  --bg-canvas: #17181d;
+  --bg-window: #1c1d23;
+  --bg-surface: #222329;
+  --bg-elevated: #292b34;
+  --bg-inset: #15161b;
+  --bg-hover: #2d2f39;
+  --bg-active: #383944;
 
-	/* traço */
-	--line: #322d3d;
-	--line-strong: #453e54;
+  /* Liquid Glass Optical Surfaces */
+  --glass-window: rgba(24, 25, 31, 0.78);
+  --glass-sidebar: rgba(20, 21, 27, 0.66);
+  --glass-topbar: rgba(26, 27, 34, 0.72);
+  --glass-surface: rgba(34, 35, 43, 0.68);
+  --glass-elevated: rgba(42, 44, 54, 0.82);
+  --glass-popover: rgba(30, 31, 39, 0.88);
+  --glass-inset: rgba(16, 17, 22, 0.64);
+  --glass-specular: rgba(255, 255, 255, 0.085);
+  --glass-specular-strong: rgba(255, 255, 255, 0.14);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-strong: rgba(255, 255, 255, 0.16);
+  --glass-blur: 24px;
+  --glass-blur-heavy: 34px;
 
-	/* texto */
-	--fg: #f3f0f7;
-	--fg-muted: #a9a2b8;
-	--fg-faint: #978fa9;
-	--fg-inverse: #16131c;
+  /* Borders */
+  --line: #353742;
+  --line-strong: #505260;
 
-	/* acento (Murasaki) */
-	--accent: #9b84e8;
-	--accent-hover: #ad9aef;
-	--accent-press: #8669dd;
-	--accent-soft: rgba(155, 132, 232, 0.14);
-	--accent-line: rgba(155, 132, 232, 0.34);
-	--on-accent: #17131f;
+  /* Text */
+  --fg: #f3f0f7;
+  --fg-muted: #b6b3c2;
+  --fg-faint: #8f8a9d;
+  --fg-inverse: #16131c;
 
-	/* sinais — estado, nunca personalidade */
-	--live: #7fd0ff;
-	--ok: #63d3a6;
-	--warn: #e6b45c;
-	--danger: #f4786e;
-	--danger-soft: rgba(244, 120, 110, 0.12);
-	--danger-line: rgba(244, 120, 110, 0.34);
-	--ok-soft: rgba(99, 211, 166, 0.1);
-	--warn-soft: rgba(230, 180, 92, 0.12);
+  /* Accent (Murasaki) */
+  --accent: #9b84e8;
+  --accent-hover: #ad9aef;
+  --accent-press: #8669dd;
+  --accent-soft: rgba(155, 132, 232, 0.14);
+  --accent-line: rgba(155, 132, 232, 0.34);
+  --on-accent: #17131f;
 
-	/* tipografia */
-	--font-ui: "Inter", "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
-	--font-voice: "Source Serif 4", "Iowan Old Style", "Charter", Georgia, ui-serif, serif;
-	--font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "Menlo", monospace;
+  /* Semantic Signals */
+  --live: #7fd0ff;
+  --live-soft: rgba(127, 208, 255, 0.13);
+  --live-line: rgba(127, 208, 255, 0.32);
 
-	--t-display: 30px;
-	--lh-display: 1.2;
-	--t-title: 19px;
-	--lh-title: 1.35;
-	--t-lead: 16.5px;
-	--lh-lead: 1.62;
-	--t-body: 15px;
-	--lh-body: 1.6;
-	--t-ui: 13px;
-	--lh-ui: 1.5;
-	--t-micro: 11.5px;
-	--lh-micro: 1.4;
+  --ok: #63d3a6;
+  --ok-soft: rgba(99, 211, 166, 0.12);
+  --ok-line: rgba(99, 211, 166, 0.32);
 
-	/* raio */
-	--r-xs: 4px;
-	--r-sm: 6px;
-	--r-md: 10px;
-	--r-lg: 14px;
-	--r-xl: 20px;
-	--r-full: 999px;
+  --warn: #e6b45c;
+  --warn-soft: rgba(230, 180, 92, 0.13);
+  --warn-line: rgba(230, 180, 92, 0.34);
 
-	/* elevação — sombra só em sobreposição real */
-	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
-	--shadow-2: 0 8px 24px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
-	--shadow-3: 0 24px 56px -16px rgba(0, 0, 0, 0.66), 0 4px 12px rgba(0, 0, 0, 0.34);
-	--inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --danger: #f4786e;
+  --danger-soft: rgba(244, 120, 110, 0.13);
+  --danger-line: rgba(244, 120, 110, 0.34);
 
-	/* movimento — uma curva só: sai rápido, chega devagar */
-	--ease: cubic-bezier(0.32, 0.72, 0, 1);
-	--d-1: 120ms;
-	--d-2: 180ms;
-	--d-3: 260ms;
+  /* Diff Colors */
+  --diff-add-bg: rgba(99, 211, 166, 0.11);
+  --diff-add-word: rgba(99, 211, 166, 0.28);
+  --diff-del-bg: rgba(244, 120, 110, 0.11);
+  --diff-del-word: rgba(244, 120, 110, 0.28);
 
-	/* layout */
-	--sidebar-w: 260px;
-	--sidebar-collapsed: 52px;
-	--topbar-h: 46px;
-	--measure: 760px;
+  /* Shadows & Specular Depth */
+  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.24), inset 0 1px 0 var(--glass-specular);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--glass-specular);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.52), 0 0 0 1px var(--glass-border), inset 0 1px 0 var(--glass-specular-strong);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  /* Typography */
+  --font-ui: "Inter", "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-voice: "Source Serif 4", "Iowan Old Style", "Charter", Georgia, ui-serif, serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "Menlo", monospace;
+
+  --t-display: 30px;  --lh-display: 1.2;
+  --t-title: 19px;    --lh-title: 1.35;
+  --t-lead: 16.5px;   --lh-lead: 1.62;
+  --t-body: 15px;     --lh-body: 1.6;
+  --t-ui: 13px;       --lh-ui: 1.45;
+  --t-micro: 11.5px;  --lh-micro: 1.4;
+
+  /* Radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-full: 999px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --d-1: 120ms;
+  --d-2: 180ms;
+  --d-3: 260ms;
+
+  /* Layout */
+  --sidebar-w: 238px;
+  --sidebar-collapsed: 52px;
+  --topbar-h: 48px;
+  --measure: 780px;
+
+  /* Compatibility tokens used by CDS/screens */
+  --row-h: 34px;
+  --row-radius: var(--r-sm);
+  --row-font: var(--t-ui);
+  --group-font: var(--t-micro);
+  --d-fast: var(--d-1);
+  --d-base: var(--d-2);
+  --d-slow: var(--d-3);
+  --ease-out: var(--ease);
+  --ease-spring: var(--ease);
+  --press-scale: 0.985;
+  --focus-ring: 0 0 0 2px var(--accent-soft);
+  --fill-control-hover: var(--bg-hover);
+  --fill-control-press: var(--bg-active);
+  --shadow-field: var(--inset-hi);
+  --shadow-field-focus: 0 0 0 3px var(--accent-soft);
+
+  /* Ambient Backdrop */
+  --ambient-img: url("../assets/ambient-dark.jpg");
+  --ambient-vignette: radial-gradient(circle at 25% 18%, rgba(23, 24, 29, 0.35), rgba(18, 19, 24, 0.72));
 }
 
-/* espelho claro — mesmos papéis, valores derivados do mesmo conjunto */
 [data-theme="light"] {
-	--bg-canvas: #e9e5ef;
-	--bg-window: #faf8fc;
-	--bg-surface: #f2eff6;
-	--bg-elevated: #ffffff;
-	--bg-inset: #f4f1f8;
-	--bg-hover: #ebe6f2;
-	--bg-active: #e1dae9;
+  /* Core Surfaces */
+  --bg-canvas: #e8e8ee;
+  --bg-window: #fdfcfe;
+  --bg-surface: #f2f1f6;
+  --bg-elevated: #ffffff;
+  --bg-inset: #f5f4f8;
+  --bg-hover: #e9e7f0;
+  --bg-active: #e2ddeb;
 
-	--line: #e0dae9;
-	--line-strong: #cbc3d8;
+  /* Liquid Glass Optical Surfaces (Light) */
+  --glass-window: rgba(252, 251, 254, 0.78);
+  --glass-sidebar: rgba(244, 243, 249, 0.66);
+  --glass-topbar: rgba(250, 249, 253, 0.74);
+  --glass-surface: rgba(242, 241, 247, 0.74);
+  --glass-elevated: rgba(255, 255, 255, 0.88);
+  --glass-popover: rgba(255, 255, 255, 0.92);
+  --glass-inset: rgba(236, 235, 243, 0.68);
+  --glass-specular: rgba(255, 255, 255, 0.82);
+  --glass-specular-strong: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(27, 23, 34, 0.09);
+  --glass-border-strong: rgba(27, 23, 34, 0.16);
 
-	--fg: #1b1722;
-	--fg-muted: #2a1d35;
-	--fg-faint: #726a80;
-	--fg-inverse: #ffffff;
+  /* Borders */
+  --line: #dad7e4;
+  --line-strong: #bdb8cc;
 
-	--accent: #6a4fc0;
-	--accent-hover: #5b41ae;
-	--accent-press: #4e3796;
-	--accent-soft: rgba(106, 79, 192, 0.1);
-	--accent-line: rgba(106, 79, 192, 0.28);
-	--on-accent: #ffffff;
+  /* Text */
+  --fg: #1b1722;
+  --fg-muted: #463d54;
+  --fg-faint: #6c647b;
+  --fg-inverse: #ffffff;
 
-	--live: #1a6f9c;
-	--ok: #127354;
-	--warn: #8a5c17;
-	--danger: #b93a30;
-	--danger-soft: rgba(185, 58, 48, 0.07);
-	--danger-line: rgba(185, 58, 48, 0.26);
-	--ok-soft: rgba(21, 129, 92, 0.08);
-	--warn-soft: rgba(150, 101, 26, 0.1);
+  /* Accent (Murasaki Light) */
+  --accent: #6a4fc0;
+  --accent-hover: #5b41ae;
+  --accent-press: #4e3796;
+  --accent-soft: rgba(106, 79, 192, 0.11);
+  --accent-line: rgba(106, 79, 192, 0.30);
+  --on-accent: #ffffff;
 
-	--shadow-1: 0 1px 2px rgba(31, 23, 45, 0.07);
-	--shadow-2: 0 8px 24px -10px rgba(31, 23, 45, 0.22), 0 2px 6px rgba(31, 23, 45, 0.07);
-	--shadow-3: 0 24px 56px -18px rgba(31, 23, 45, 0.28), 0 4px 12px rgba(31, 23, 45, 0.08);
-	--inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  /* Semantic Signals (Light calibrated for WCAG AA) */
+  --live: #0b7bb5;
+  --live-soft: rgba(11, 123, 181, 0.10);
+  --live-line: rgba(11, 123, 181, 0.28);
+
+  --ok: #15845d;
+  --ok-soft: rgba(21, 132, 93, 0.10);
+  --ok-line: rgba(21, 132, 93, 0.28);
+
+  --warn: #a66c0a;
+  --warn-soft: rgba(166, 108, 10, 0.11);
+  --warn-line: rgba(166, 108, 10, 0.28);
+
+  --danger: #c73c32;
+  --danger-soft: rgba(199, 60, 50, 0.10);
+  --danger-line: rgba(199, 60, 50, 0.28);
+
+  /* Diff Colors */
+  --diff-add-bg: rgba(21, 132, 93, 0.09);
+  --diff-add-word: rgba(21, 132, 93, 0.24);
+  --diff-del-bg: rgba(199, 60, 50, 0.09);
+  --diff-del-word: rgba(199, 60, 50, 0.24);
+
+  /* Shadows */
+  --shadow-1: 0 2px 8px rgba(27, 23, 34, 0.06), inset 0 1px 0 var(--glass-specular);
+  --shadow-2: 0 12px 32px rgba(27, 23, 34, 0.11), inset 0 1px 0 var(--glass-specular);
+  --shadow-3: 0 24px 64px rgba(27, 23, 34, 0.15), 0 0 0 1px var(--glass-border), inset 0 1px 0 var(--glass-specular-strong);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  /* Ambient Backdrop */
+  --ambient-img: url("../assets/ambient-light.jpg");
+  --ambient-vignette: radial-gradient(circle at 25% 18%, rgba(245, 244, 249, 0.28), rgba(232, 232, 238, 0.65));
 }

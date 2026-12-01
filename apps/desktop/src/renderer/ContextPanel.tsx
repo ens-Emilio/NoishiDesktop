@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { Download, FileText, FolderInput, RefreshCw } from "lucide-react";
 import type { SessionCommand, SessionCommandResult } from "@noishi/rpc-bridge";
 
 type Run = (command: SessionCommand) => Promise<SessionCommandResult>;
@@ -121,32 +122,57 @@ export function ContextPanel({
 		);
 	}
 
+	const SLICE_COLORS = ["var(--accent)", "var(--live)", "var(--ok)", "var(--warn)", "var(--danger)"];
+	const pct = Math.round(ratio * 100);
+	const healthLabel = ratio >= 0.9 ? "Crítico (≥90%)" : ratio >= 0.7 ? "Atenção (≥70%)" : "Uso saudável (<70%)";
+
 	return (
 		<div className="cds-panel">
 			<div className="cds-panel-head">
 				<b>Contexto e custo</b>
 				<span className="cds-badge cds-badge--mono" data-tone="accent">{money(cost?.cost.total ?? 0)}</span>
 				<div className="cds-toolbar">
-					<button className="btn btn--ghost btn--sm" onClick={() => void load()} type="button">Atualizar</button>
+					<button className="btn btn--sm" onClick={() => void exportAs("markdown")} type="button">
+						<Download size={12} /> Exportar .md
+					</button>
+					<button className="btn btn--sm" onClick={() => void exportAs("pdf")} type="button">
+						<FileText size={12} /> Exportar .pdf
+					</button>
+					<button className="btn btn--ghost btn--sm" onClick={() => setPortOpen((o) => !o)} type="button">
+						<FolderInput size={12} /> Mover para projeto…
+					</button>
+					<button className="btn btn--ghost btn--sm" onClick={() => void load()} type="button">
+						<RefreshCw size={12} /> Atualizar
+					</button>
 				</div>
 			</div>
 			{note ? <div className="panel-note">{note}</div> : null}
 
 			<div className="cds-panel-body">
 				<div className="cds-section">
-					<div className="cds-meter">
-						<div className="cds-meter-label">
-							<span>janela de contexto</span>
-							<span className="mono">
-								{usedTokens.toLocaleString("pt-BR")} / {contextWindow.toLocaleString("pt-BR")} · {Math.round(ratio * 100)}%
+					<div className="ctx-hero-meter">
+						<div className="ctx-hero-top">
+							<div>
+								<span className="ctx-hero-pct mono">{pct}%</span>
+								<span className="ctx-hero-health">{healthLabel}</span>
+							</div>
+							<span className="mono ctx-hero-tokens">
+								{usedTokens.toLocaleString("pt-BR")} / {contextWindow.toLocaleString("pt-BR")} tokens
 							</span>
 						</div>
-						<div className="cds-meter-track">
+						<div className="cds-meter-track ctx-track-marked">
 							<div
 								className="cds-meter-fill"
 								data-tone={ratio >= 0.9 ? "danger" : ratio >= 0.7 ? "warn" : undefined}
-								style={{ width: `${Math.round(ratio * 100)}%` }}
+								style={{ width: `${pct}%` }}
 							/>
+							<span className="ctx-tick" style={{ left: "70%" }} title="Alerta 70%" />
+							<span className="ctx-tick ctx-tick--danger" style={{ left: "90%" }} title="Limite 90%" />
+						</div>
+						<div className="ctx-scale mono">
+							<span>0%</span>
+							<span>Alerta 70%</span>
+							<span>Limite 90%</span>
 						</div>
 					</div>
 				</div>
@@ -158,27 +184,37 @@ export function ContextPanel({
 						<div className="cds-stat"><b>{cost?.toolCalls ?? 0}</b><span>ferramentas</span></div>
 						<div className="cds-stat"><b>{duration(cost?.firstAt ?? null, cost?.lastAt ?? null)}</b><span>duração</span></div>
 						<div className="cds-stat"><b>{cost?.tokens.cacheRead.toLocaleString("pt-BR") ?? 0}</b><span>cache lido</span></div>
-						<div className="cds-stat"><b>{money(cost?.cost.input ?? 0)}</b><span>entrada</span></div>
+						<div className="cds-stat"><b>{money(cost?.cost.input ?? 0)}</b><span>custo entrada</span></div>
 					</div>
 				</div>
 
 				{context ? (
 					<div className="cds-section">
 						<h4>Composição do contexto</h4>
-						{context.slices.map((slice) => (
-							<div key={slice.label} className="cds-meter">
-								<div className="cds-meter-label">
+						<div className="ctx-stacked-bar" aria-label="Composição proporcional do contexto">
+							{context.slices.map((slice, idx) => (
+								<span
+									key={slice.label}
+									style={{
+										width: `${Math.max(2, Math.round(slice.share * 100))}%`,
+										background: SLICE_COLORS[idx % SLICE_COLORS.length],
+									}}
+									title={`${slice.label}: ${slice.chars.toLocaleString("pt-BR")} ch (${Math.round(slice.share * 100)}%)`}
+								/>
+							))}
+						</div>
+						<div className="ctx-legend">
+							{context.slices.map((slice, idx) => (
+								<span key={slice.label} className="ctx-legend-item">
+									<i style={{ background: SLICE_COLORS[idx % SLICE_COLORS.length] }} />
 									<span>{slice.label}</span>
-									<span className="mono">{slice.chars.toLocaleString("pt-BR")} ch · {slice.messages} msg</span>
-								</div>
-								<div className="cds-meter-track">
-									<div className="cds-meter-fill" style={{ width: `${Math.max(2, Math.round(slice.share * 100))}%` }} />
-								</div>
-							</div>
-						))}
+									<span className="mono">{slice.chars.toLocaleString("pt-BR")} ch ({slice.messages} msg)</span>
+								</span>
+							))}
+						</div>
 						{context.largest.length > 0 ? (
 							<details className="settings-details">
-								<summary>maiores blocos</summary>
+								<summary>Maiores blocos ({context.largest.length})</summary>
 								{context.largest.map((item, index) => (
 									<div key={index} className="cds-row" data-static>
 										<span className="cds-badge cds-badge--mono" data-outline>{item.role} · {item.chars} ch</span>
@@ -193,20 +229,32 @@ export function ContextPanel({
 				{cost && cost.byModel.length > 0 ? (
 					<div className="cds-section">
 						<h4>Por modelo</h4>
-						{cost.byModel.map((model) => (
-							<div key={model.model} className="cds-row" data-static>
-								<span className="mono cds-row-main">{model.model}</span>
-								<span className="cds-badge cds-badge--mono" data-outline>{model.messages} msg</span>
-								<span className="cds-badge cds-badge--mono" data-outline>{model.tokens.toLocaleString("pt-BR")} tok</span>
-								<span className="cds-badge cds-badge--mono" data-tone="accent">{money(model.cost)}</span>
-							</div>
-						))}
+						<table className="ctx-table">
+							<thead>
+								<tr>
+									<th>Modelo</th>
+									<th>Mensagens</th>
+									<th>Tokens</th>
+									<th>Custo</th>
+								</tr>
+							</thead>
+							<tbody>
+								{cost.byModel.map((model) => (
+									<tr key={model.model}>
+										<td className="mono">{model.model}</td>
+										<td className="mono">{model.messages}</td>
+										<td className="mono">{model.tokens.toLocaleString("pt-BR")}</td>
+										<td className="mono" style={{ color: "var(--accent)" }}>{money(model.cost)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
 					</div>
 				) : null}
 			</div>
 
 			{portOpen ? (
-				<div className="cds-field-row" style={{ padding: "8px 14px", borderTop: "1px solid var(--line)" }}>
+				<div className="cds-field-row" style={{ padding: "8px 14px", borderTop: "1px solid var(--glass-border)" }}>
 					<input
 						className="field"
 						value={portCwd}
@@ -222,13 +270,6 @@ export function ContextPanel({
 					<button className="btn btn--ghost btn--sm" onClick={() => setPortOpen(false)} type="button">Cancelar</button>
 				</div>
 			) : null}
-
-			<div className="cds-panel-foot">
-				<span className="spacer" />
-				<button className="btn btn--sm" onClick={() => void exportAs("markdown")} type="button">Exportar .md</button>
-				<button className="btn btn--sm" onClick={() => void exportAs("pdf")} type="button">Exportar .pdf</button>
-				<button className="btn btn--ghost btn--sm" onClick={() => setPortOpen((o) => !o)} type="button">Mover para projeto…</button>
-			</div>
 		</div>
 	);
 }

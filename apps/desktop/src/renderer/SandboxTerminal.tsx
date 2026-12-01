@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
+import { getPlatformBridge } from "@noishi/platform";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { currentXtermTheme, observeXtermTheme } from "./xtermTheme.js";
@@ -24,11 +25,11 @@ export function SandboxTerminal({ booted }: { booted: boolean }) {
 		const offTheme = observeXtermTheme((theme) => {
 			term.options.theme = theme;
 		});
-		const offData = window.noishi.sandboxTty.onData((data) => term.write(data));
-		void window.noishi.sandboxTty.open(term.cols, term.rows).then((result) => {
+		const offData = getPlatformBridge().sandboxTty.onData((data) => term.write(data));
+		void getPlatformBridge().sandboxTty.open(term.cols, term.rows).then((result) => {
 			if (!result.ok) term.write(`\r\n\x1b[31m${result.error ?? "tty indisponível"}\x1b[0m\r\n`);
 		});
-		term.onData((data) => window.noishi.sandboxTty.write(data));
+		term.onData((data) => getPlatformBridge().sandboxTty.write(data));
 		const observer = new ResizeObserver(() => fit.fit());
 		observer.observe(host);
 		term.focus();
@@ -36,7 +37,7 @@ export function SandboxTerminal({ booted }: { booted: boolean }) {
 			observer.disconnect();
 			offTheme();
 			offData();
-			window.noishi.sandboxTty.close();
+			getPlatformBridge().sandboxTty.close();
 			term.dispose();
 		};
 	}, [booted]);

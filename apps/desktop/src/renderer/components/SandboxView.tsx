@@ -1,4 +1,5 @@
 import { Suspense, lazy } from "react";
+import { Camera, Clock, Cpu, FileCode2, FileDiff, Package, Play, Plus, Power, Send, Trash2, X } from "lucide-react";
 
 const LazySandboxTerminal = lazy(() => import("../SandboxTerminal.js").then((m) => ({ default: m.SandboxTerminal })));
 
@@ -130,17 +131,17 @@ export function SandboxView({
 						</option>
 					))}
 				</select>
-				<button className="btn btn--ghost btn--sm" onClick={onCreateInstance} type="button">+ VM</button>
+				<button className="btn btn--ghost btn--sm" onClick={onCreateInstance} type="button"><Plus size={12} /> VM</button>
 				{sandbox.activeInstance !== "default" ? (
-					<button className="btn btn--ghost btn--sm" onClick={() => onDestroyInstance(sandbox.activeInstance)} type="button">Remover VM</button>
+					<button className="btn btn--ghost btn--sm" onClick={() => onDestroyInstance(sandbox.activeInstance)} type="button"><Trash2 size={12} /> Remover VM</button>
 				) : null}
 				{!sandbox.booted ? (
-					<button className="btn btn--sm" onClick={onBoot} disabled={sandboxBusy || !sandbox.ready || !sandbox.qemu || !sandbox.virtiofsd} type="button">
-						{sandboxBusy ? "bootando…" : "Boot VM"}
+					<button className="btn btn--primary btn--sm" onClick={onBoot} disabled={sandboxBusy || !sandbox.ready || !sandbox.qemu || !sandbox.virtiofsd} type="button">
+						<Power size={12} /> {sandboxBusy ? "bootando…" : "Boot VM"}
 					</button>
 				) : (
-					<button className="btn btn--sm" onClick={onShutdown} type="button">
-						Desligar
+					<button className="btn btn--danger btn--sm" onClick={onShutdown} type="button">
+						<Power size={12} /> Desligar
 					</button>
 				)}
 			</div>
@@ -160,15 +161,16 @@ export function SandboxView({
 							placeholder="npm test"
 							aria-label="Comando na VM"
 						/>
-						<button className="btn btn--sm" onClick={onTask} disabled={sandboxBusy || !sandboxCmd.trim()} type="button">Tarefa</button>
-						<button className="btn btn--ghost btn--sm" onClick={onExec} disabled={sandboxBusy || !sandboxCmd.trim()} type="button">Exec</button>
-						<button className="btn btn--ghost btn--sm" onClick={onSchedule} disabled={sandboxBusy || !sandboxCmd.trim()} type="button">Agendar</button>
+						<button className="btn btn--primary btn--sm" onClick={onTask} disabled={sandboxBusy || !sandboxCmd.trim()} type="button"><Play size={12} /> Tarefa</button>
+						<button className="btn btn--sm" onClick={onExec} disabled={sandboxBusy || !sandboxCmd.trim()} type="button">Exec</button>
+						<button className="btn btn--ghost btn--sm" onClick={onSchedule} disabled={sandboxBusy || !sandboxCmd.trim()} type="button"><Clock size={12} /> Agendar</button>
 					</div>
 					<div className="sandbox-tools">
-						<button className="btn btn--ghost btn--sm" onClick={onProvision} disabled={sandboxBusy} type="button">Instalar toolchain…</button>
-						<button className="btn btn--ghost btn--sm" onClick={onDiff} type="button">Diff do workspace</button>
-						<button className="btn btn--ghost btn--sm" onClick={onSnapshot} type="button">Snapshot</button>
+						<button className="btn btn--ghost btn--sm" onClick={onProvision} disabled={sandboxBusy} type="button"><Package size={12} /> Instalar toolchain…</button>
+						<button className="btn btn--ghost btn--sm" onClick={onDiff} type="button"><FileDiff size={12} /> Diff do workspace</button>
+						<button className="btn btn--ghost btn--sm" onClick={onSnapshot} type="button"><Camera size={12} /> Snapshot</button>
 						<span className="spacer" />
+						<Cpu size={13} style={{ color: "var(--fg-faint)" }} />
 						<label className="sandbox-limit">
 							vCPU
 							<input className="field" type="number" min={1} max={16} value={sandbox.limits.maxCpu} onChange={(e) => onSaveLimits({ maxCpu: Number(e.target.value) })} aria-label="vCPU do sandbox" />
@@ -184,9 +186,9 @@ export function SandboxView({
 					</div>
 					<pre className="sandbox-out">{sandboxOutput || "—"}</pre>
 
-					<div className="sandbox-grid">
+					<div className="sandbox-grid sandbox-grid--2x2">
 						<div className="sandbox-col">
-							<div className="sandbox-col-title">Tarefas</div>
+							<div className="sandbox-col-title">Tarefas ({sandbox.tasks.length})</div>
 							{sandbox.tasks.length === 0 ? <div className="sandbox-empty">Nenhuma tarefa ainda.</div> : null}
 							{sandbox.tasks.map((task) => (
 								<div key={task.id} className="task">
@@ -200,18 +202,18 @@ export function SandboxView({
 							))}
 						</div>
 						<div className="sandbox-col">
-							<div className="sandbox-col-title">Artefatos</div>
+							<div className="sandbox-col-title">Artefatos ({sandbox.artifacts.length})</div>
 							{sandbox.artifacts.length === 0 ? <div className="sandbox-empty">Tarefas concluídas geram artefatos.</div> : null}
 							{sandbox.artifacts.map((artifact) => (
 								<button key={artifact.id} className="artifact-row" onClick={() => onReadArtifact(artifact.id)} type="button">
-									{icons.file}
+									<FileCode2 size={13} />
 									<span className="artifact-name">{artifact.name}</span>
 									<span className="mono artifact-meta">{Math.round(artifact.size / 102.4) / 10} kB</span>
 								</button>
 							))}
 						</div>
 						<div className="sandbox-col">
-							<div className="sandbox-col-title">Agendadas</div>
+							<div className="sandbox-col-title">Agendadas ({sandbox.schedules.length})</div>
 							{sandbox.schedules.length === 0 ? <div className="sandbox-empty">Nenhuma tarefa recorrente.</div> : null}
 							{sandbox.schedules.map((entry) => (
 								<div key={entry.id} className="task">
@@ -219,12 +221,14 @@ export function SandboxView({
 										<span className="mono task-cmd">{entry.command}</span>
 										<span className="task-state">a cada {entry.everySeconds}s</span>
 										<button className="btn btn--ghost btn--icon btn--sm" onClick={() => onUnschedule(entry.id)} title="Cancelar" aria-label="Cancelar agendamento" type="button">
-											{icons.x}
+											<X size={12} />
 										</button>
 									</div>
 								</div>
 							))}
-							<div className="sandbox-col-title">Snapshots</div>
+						</div>
+						<div className="sandbox-col">
+							<div className="sandbox-col-title">Snapshots ({sandbox.snapshots.length})</div>
 							{sandbox.snapshots.length === 0 ? <div className="sandbox-empty">Nenhum snapshot.</div> : null}
 							{sandbox.snapshots.map((snapshot) => (
 								<div key={snapshot.name} className="task">
@@ -251,11 +255,12 @@ export function SandboxView({
 					<div className="artifact-sheet-head">
 						<span className="mono">{openArtifact.id}</span>
 						<span className="spacer" />
-						<button className="btn btn--ghost btn--sm" onClick={() => onSendArtifactToChat(openArtifact.id)} type="button">
-							{icons.share}
-							Enviar ao chat
+						<button className="btn btn--primary btn--sm" onClick={() => onSendArtifactToChat(openArtifact.id)} type="button">
+							<Send size={12} /> Enviar ao chat
 						</button>
-						<button className="btn btn--ghost btn--sm" onClick={() => setOpenArtifact(null)} type="button">Fechar</button>
+						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => setOpenArtifact(null)} type="button" aria-label="Fechar artefato">
+							<X size={14} />
+						</button>
 					</div>
 					<pre className="artifact-sheet-body">{openArtifact.body}</pre>
 				</div>

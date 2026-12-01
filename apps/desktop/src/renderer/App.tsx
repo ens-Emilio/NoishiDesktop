@@ -1,7 +1,38 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ExtensionUiResponse, NoishiBridge, SessionCommandResult, SessionListItem, SessionState } from "@noishi/rpc-bridge";
+import {
+	ArrowUp,
+	Bookmark,
+	Brain,
+	Check,
+	ChevronDown,
+	Copy,
+	CornerDownLeft,
+	Download,
+	FolderPlus,
+	Maximize2,
+	MessageSquarePlus,
+	Mic,
+	Minimize2,
+	Minus,
+	PanelLeftClose,
+	PanelLeftOpen,
+	PanelRight,
+	Plug,
+	Plus,
+	RefreshCw,
+	Search,
+	Shrink,
+	Square,
+	Terminal as TerminalIcon,
+	X,
+} from "lucide-react";
+import type { ExtensionUiResponse, NoishiBridge, SessionCommand, SessionCommandResult, SessionListItem, SessionState } from "@noishi/rpc-bridge";
+import { usePlatform } from "@noishi/platform/react";
+import { ActivityTimeline } from "./components/ActivityTimeline.js";
+import { ChangesPanel } from "./components/ChangesPanel.js";
 import { ChatBlockRow } from "./components/ChatMessageList.js";
 import { DialogLayer } from "./components/DialogLayer.js";
+import { WorkspaceShell } from "./components/WorkspaceShell.js";
 import { SandboxView, type SandboxStatus } from "./components/SandboxView.js";
 import { panelStore, usePanelState, type PanelTab } from "./stores/panelStore.js";
 import {
@@ -75,6 +106,10 @@ const ICONS = {
 	plus: "M8 3v10M3 8h10",
 	folder: "M2.5 4.5h4l1.2 1.5h5.8v6.5h-11z",
 	panel: "M2.5 3.5h11v9h-11zM6 3.5v9",
+	inspector: "M2.5 3.5h11v9h-11zM10 3.5v9",
+	chat: "M3 3.5h10v7H7l-4 2.5z",
+	activity: "M2 8h3l1.5-4 3 8 1.5-4H14",
+	changes: "M5 3 2.5 8 5 13M11 3l2.5 5-2.5 5M9 3 7 13",
 	spark: "M8 2.5 9.4 6.6 13.5 8 9.4 9.4 8 13.5 6.6 9.4 2.5 8 6.6 6.6z",
 	terminal: "M3 4.5 6 8l-3 3.5M8 12h5",
 	check: "M3.5 8.5 6.5 11.5 12.5 4.5",
@@ -92,7 +127,7 @@ const ICONS = {
 };
 
 const VIEW_LABELS: Record<PanelTab, string> = {
-	chat: "Nova conversa",
+	chat: "Conversa",
 	terminal: "Terminal",
 	sandbox: "Sandbox",
 	review: "Revisão",
@@ -131,14 +166,15 @@ const TreeNodes = ({
 );
 
 const Mark = ({ size = 22 }: { size?: number }) => (
-	<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-		<rect x="1" y="1" width="22" height="22" rx="7" fill="none" stroke="currentColor" strokeOpacity=".28" />
-		<path d="M7.6 17V7l8.8 10V7" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="square" />
-		<circle cx="16.4" cy="17" r="1.5" fill="var(--accent)" />
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+		<rect x="2.25" y="2.25" width="19.5" height="19.5" rx="5.5" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.25" />
+		<path d="M7.5 16.5V7.5L16.5 16.5V7.5" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+		<circle cx="16.5" cy="7.5" r="1.5" fill="var(--fg)" />
 	</svg>
 );
 
 export function App() {
+	const platform = usePlatform();
 	const mode = modeFromQuery();
 
 	// Segmented external store slices so streaming chunks don't re-render panels or sidebar unnecessarily.
@@ -169,6 +205,12 @@ export function App() {
 	const sessionHits = useWorkspaceState((s) => s.sessionHits);
 	const folders = useWorkspaceState((s) => s.folders);
 
+	const [sidebarView, setSidebarView] = useState<"sessions" | "files">("sessions");
+	const [inspectorOpen, setInspectorOpen] = useState(false);
+	const [inspectorView, setInspectorView] = useState<"activity" | "changes">("activity");
+	const [terminalOpen, setTerminalOpen] = useState(false);
+	const composerRef = useRef<HTMLTextAreaElement>(null);
+	const inspectorToggleRef = useRef<HTMLButtonElement>(null);
 	const [input, setInput] = useState("");
 	const [models, setModels] = useState<{ provider: string; id: string }[]>([]);
 	const [sandbox, setSandbox] = useState<SandboxStatus>({
@@ -202,6 +244,14 @@ export function App() {
 		enabledServers: [],
 	});
 	const [extensionsOpen, setExtensionsOpen] = useState(false);
+	const [composerMenu, setComposerMenu] = useState<"model" | "thinking" | "extensions" | null>(null);
+	const [maximized, setMaximized] = useState(false);
+	const composerWrapRef = useRef<HTMLDivElement>(null);
+	const [toast, setToast] = useState<string | null>(null);
+	const showToast = useCallback((message: string) => {
+		setToast(message);
+		window.setTimeout(() => setToast((prev) => (prev === message ? null : prev)), 2600);
+	}, []);
 	const [renaming, setRenaming] = useState<string | null>(null);
 	const [slashOpen, setSlashOpen] = useState(false);
 	const [historyIndex, setHistoryIndex] = useState(-1);
@@ -212,6 +262,21 @@ export function App() {
 	const [savedOpen, setSavedOpen] = useState(false);
 	const [mentionOpen, setMentionOpen] = useState(false);
 	const [mentionHits, setMentionHits] = useState<{ path: string; rel: string }[]>([]);
+
+	useEffect(() => {
+		if (!composerMenu && !savedOpen && !slashOpen && !mentionOpen && !popoverOpen) return;
+		const onPointerDown = (e: PointerEvent): void => {
+			if (composerWrapRef.current && !composerWrapRef.current.contains(e.target as Node)) {
+				setComposerMenu(null);
+				setSavedOpen(false);
+				setSlashOpen(false);
+				setMentionOpen(false);
+				panelStore.setState({ popoverOpen: false });
+			}
+		};
+		window.addEventListener("pointerdown", onPointerDown);
+		return () => window.removeEventListener("pointerdown", onPointerDown);
+	}, [composerMenu, savedOpen, slashOpen, mentionOpen, popoverOpen]);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const pinnedBottomRef = useRef(true);
 
@@ -219,20 +284,14 @@ export function App() {
 		panelStore.setState({ sidebarOpen: mode !== "buddy" });
 	}, [mode]);
 
-	const greeting = (): string => {
-		const h = new Date().getHours();
-		const part = h < 6 ? "Boa madrugada" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-		return `${part}. O que vamos construir?`;
-	};
-
 	/* ---------- RPC helpers ---------- */
-	const run = useCallback(async (command: Parameters<typeof window.noishi.runSessionCommand>[0]): Promise<SessionCommandResult> => {
-		const result = await window.noishi.runSessionCommand(command);
+	const run = useCallback(async (command: SessionCommand): Promise<SessionCommandResult> => {
+		const result = await platform.runSessionCommand(command);
 		if (!result.ok && /exited|not found|not ready/i.test(result.error)) {
 			sessionStore.setState({ rpcError: result.error });
 		}
 		return result;
-	}, []);
+	}, [platform]);
 
 	const loadSessions = useCallback(async (): Promise<void> => {
 		const result = await run({ type: "listSessions" });
@@ -717,7 +776,11 @@ export function App() {
 	}, [run]);
 
 	const newSession = useCallback(async (): Promise<void> => {
-		await run({ type: "newSession" });
+		const result = await run({ type: "newSession" });
+		if (!result.ok) {
+			pushBlock({ kind: "error", id: nextBlockId(), message: result.error });
+			return;
+		}
 		setBlocks([]);
 		sessionStore.setState({ usage: { tokens: 0, cost: 0 } });
 		void refreshState();
@@ -728,7 +791,11 @@ export function App() {
 	}, [run]);
 
 	const newSessionIn = useCallback(async (cwd: string): Promise<void> => {
-		await run({ type: "startIn", cwd });
+		const result = await run({ type: "startIn", cwd });
+		if (!result.ok) {
+			pushBlock({ kind: "error", id: nextBlockId(), message: result.error });
+			return;
+		}
 		setBlocks([]);
 		sessionStore.setState({ usage: { tokens: 0, cost: 0 } });
 		workspaceStore.setState((prev) => ({
@@ -804,10 +871,10 @@ export function App() {
 
 	/* ---------- boot ---------- */
 	useEffect(() => {
-		void window.noishi.getTheme().then((t) => {
+		void platform.getTheme().then((t) => {
 			document.documentElement.dataset.theme = t;
 		});
-		void window.noishi.getEnv().then((e) => sessionStore.setState({ env: e }));
+		void platform.getEnv().then((e) => sessionStore.setState({ env: e }));
 		void refreshState();
 		void loadSessions();
 		void loadModels();
@@ -822,14 +889,14 @@ export function App() {
 			if (typeof data.composerHeight === "number") setComposerHeight(data.composerHeight);
 		});
 		void loadFolders();
-		const offSandbox = window.noishi.onSandboxEvent(() => {
+		const offSandbox = platform.onSandboxEvent(() => {
 			void refreshSandbox();
 		});
-		const offEvent = window.noishi.onSessionEvent((event) => {
+		const offEvent = platform.onSessionEvent((event) => {
 			handleSessionEvent(event, { refreshState, refreshUsage });
 		});
-		const offUi = window.noishi.onExtensionUiRequest(handleExtensionUiRequest);
-		const offRoute = window.noishi.onDeepLinkRoute((route) => {
+		const offUi = platform.onExtensionUiRequest(handleExtensionUiRequest);
+		const offRoute = platform.onDeepLinkRoute((route) => {
 			if (route.kind === "chat/new" || route.kind === "code/new") setBlocks([]);
 			if (route.kind === "code/needs-input") sessionStore.setState({ needsInput: true });
 			if (route.kind === "chat/share") {
@@ -837,11 +904,11 @@ export function App() {
 				setInput((prev) => (prev.trim() ? `${prev}\n\n${route.prompt}` : route.prompt));
 			}
 		});
-		const offTheme = window.noishi.onThemeChange((t) => {
+		const offTheme = platform.onThemeChange((t) => {
 			document.documentElement.dataset.theme = t;
 		});
 		let appliedTokenNames: string[] = [];
-		const offTokens = window.noishi.onThemeTokens((tokens) => {
+		const offTokens = platform.onThemeTokens((tokens) => {
 			for (const name of appliedTokenNames) document.documentElement.style.removeProperty(name);
 			appliedTokenNames = Object.keys(tokens);
 			for (const [name, value] of Object.entries(tokens)) document.documentElement.style.setProperty(name, value);
@@ -886,7 +953,7 @@ export function App() {
 		if (mode !== "artifact") return;
 		const artifactId = new URLSearchParams(window.location.search).get("id");
 		if (!artifactId) return;
-		void window.noishi
+		void platform
 			.runSessionCommand({ type: "sandboxArtifact", artifactId })
 			.then((result) => {
 				if (result.ok && typeof result.data === "object" && result.data !== null && "body" in result.data) {
@@ -896,8 +963,8 @@ export function App() {
 	}, [mode]);
 
 	useEffect(() => {
-		const offOpen = window.noishi.find.onOpen(() => panelStore.setState({ findOpen: true }));
-		const offResult = window.noishi.find.onResult((result) => {
+		const offOpen = platform.find.onOpen(() => panelStore.setState({ findOpen: true }));
+		const offResult = platform.find.onResult((result) => {
 			panelStore.setState({ findResult: { matches: result.matches, active: result.active } });
 		});
 		return () => {
@@ -1026,7 +1093,7 @@ export function App() {
 					});
 				}
 			} else if (!dialog.id.startsWith("local-")) {
-				window.noishi.answerExtensionUi(response);
+				platform.answerExtensionUi(response);
 			}
 			panelStore.setState((prev) => ({ ...prev, pendingDialog: prev.pendingDialog.slice(1) }));
 		},
@@ -1060,7 +1127,7 @@ export function App() {
 					<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void refreshState()} type="button" title="Atualizar estado" aria-label="Atualizar estado">
 						<Icon d={ICONS.pin} size={12} />
 					</button>
-					<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void window.noishi.openMainWindow()} type="button" title="Abrir janela principal" aria-label="Abrir janela principal">
+					<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void platform.openMainWindow()} type="button" title="Abrir janela principal" aria-label="Abrir janela principal">
 						<Icon d={ICONS.expand} size={12} />
 					</button>
 				</div>
@@ -1167,7 +1234,7 @@ export function App() {
 									revisions={[{ version: "v1", content: artifactBody, timestamp: Date.now() }]}
 									onFixError={(err) => {
 										void run({ type: "prompt", message: `Corrija o erro de runtime no artefato ${artifactId}:\n\n\`\`\`\n${err}\n\`\`\`` });
-										window.noishi.openMainWindow();
+										platform.openMainWindow();
 									}}
 								/>
 							</Suspense>
@@ -1184,164 +1251,206 @@ export function App() {
 		);
 	}
 
+	const projectName = state?.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? state?.cwd;
+	const openProject = (): void => {
+		panelStore.setState({ activePanel: "chat" });
+		enqueueDialog({ id: `local-open-${Date.now()}`, method: "input", title: "Abrir projeto", placeholder: "/caminho/do/projeto" });
+	};
+	const closeInspector = (): void => {
+		setInspectorOpen(false);
+		inspectorToggleRef.current?.focus();
+	};
+	const terminal = (cwd: string) => (
+		<Suspense fallback={<div className="panel-empty">Carregando terminal…</div>}>
+			<TerminalView key={cwd} cwd={cwd} />
+		</Suspense>
+	);
+
 	/* ---------- main / buddy ---------- */
 	return (
-		<div className="app" data-mode={mode}>
+		<div className="app workspace-app" data-mode={mode}>
 			<aside className={`sidebar${sidebarOpen ? "" : " collapsed"}`}>
-				<div className="sidebar-top">
+				<div className="sidebar-top" data-tauri-drag-region>
 					<div className="brand">
-						<span className="brand-mark"><Mark /></span>
+						<span className="brand-mark"><Mark size={18} /></span>
 						<span className="brand-text">
 							<span className="brand-name">Noishi</span>
-							<span className="brand-version">v{env?.appVersion ?? "0.1.0"}</span>
 						</span>
 					</div>
 					<button
-						className="icon-btn"
+						className="btn btn--ghost btn--icon"
 						onClick={() => panelStore.setState((prev) => ({ ...prev, sidebarOpen: !prev.sidebarOpen }))}
 						type="button"
-						title="Colapsar sidebar"
-						aria-label={sidebarOpen ? "Colapsar barra lateral" : "Expandir barra lateral"}
+						title={sidebarOpen ? "Recolher barra lateral (Ctrl+B)" : "Expandir barra lateral (Ctrl+B)"}
+						aria-label={sidebarOpen ? "Recolher barra lateral" : "Expandir barra lateral"}
 						aria-expanded={sidebarOpen}
 					>
-						<Icon d={ICONS.panel} />
+						{sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
 					</button>
 				</div>
 				<div className="sidebar-actions">
-					<button className="btn btn--new-chat" onClick={() => void newSession()} type="button" aria-label="Nova conversa">
-						<Icon d={ICONS.plus} size={13} />
+					<button className="btn btn--primary btn--new-chat" onClick={() => {
+						panelStore.setState({ activePanel: "chat" });
+						void newSession();
+					}} type="button" aria-label="Nova conversa">
+						<MessageSquarePlus size={14} />
 						<span className="btn-label">Nova conversa</span>
 					</button>
 					<button
 						className="btn"
-						onClick={() => enqueueDialog({ id: `local-open-${Date.now()}`, method: "input", title: "Abrir projeto", placeholder: "~/projetos/noishi-desktop" })}
+						onClick={openProject}
+						aria-label="Abrir projeto"
+						title="Abrir projeto…"
 						type="button"
 					>
-						<Icon d={ICONS.folder} size={13} />
+						<FolderPlus size={14} />
 						<span className="btn-label">Abrir projeto…</span>
 					</button>
 				</div>
-				<div className="sidebar-section">
-					<span className="sidebar-section-title">Arquivos</span>
-					<span className="sidebar-section-right">
-						<span className="count">{roots.length}</span>
-						<button
-							className="icon-btn icon-btn--tiny"
-							onClick={() => enqueueDialog({ id: `local-root-${Date.now()}`, method: "input", title: "Adicionar pasta ao workspace", placeholder: "/caminho/do/projeto" })}
-							title="Adicionar raiz"
-							aria-label="Adicionar pasta ao workspace"
-							type="button"
-						>
-							<Icon d={ICONS.plus} size={11} />
-						</button>
-					</span>
-				</div>
-				<div className="file-tree">
-					{roots.length === 0 ? <div className="session-empty">Abra um projeto para ver os arquivos.</div> : null}
-					{roots.map((root) => (
-						<div key={root} className="tree-root">
-							<button
-								className="tree-row tree-root-row"
-								onClick={() => {
-									const opening = !treeOpen[root];
-									workspaceStore.setState((prev) => ({ ...prev, treeOpen: { ...prev.treeOpen, [root]: opening } }));
-									if (opening) void loadTree(root);
-								}}
-								type="button"
-								title={root}
-							>
-								<Icon d={treeOpen[root] ? ICONS.chevronDown : ICONS.chevronRight} size={10} />
-								<Icon d={ICONS.folder} size={11} />
-								<span className="tree-name">{root.split("/").pop() ?? root}</span>
+				{sidebarOpen ? (
+					<>
+						<div className="sidebar-switch" role="tablist" aria-label="Navegação lateral">
+							<button className="view-tab" role="tab" type="button" aria-selected={sidebarView === "sessions"} aria-pressed={sidebarView === "sessions"} onClick={() => setSidebarView("sessions")}>
+								Sessões <span className="count">{sessions.length}</span>
 							</button>
-							{treeOpen[root] ? <TreeNodes nodes={treeByRoot[root] ?? []} depth={0} onOpen={(path) => void openFile(path)} /> : null}
+							<button className="view-tab" role="tab" type="button" aria-selected={sidebarView === "files"} aria-pressed={sidebarView === "files"} onClick={() => setSidebarView("files")}>
+								Arquivos
+							</button>
 						</div>
-					))}
-				</div>
-				<div className="sidebar-section">
-					<span className="sidebar-section-title">Sessões</span>
-					<span className="count">{sessions.length}</span>
-				</div>
-				<div className="session-search">
-					<Icon d={ICONS.search} size={11} />
-					<input
-						className="field session-search-input"
-						value={sessionQuery}
-						onChange={(e) => void searchAllSessions(e.target.value)}
-						placeholder="Buscar em todas as sessões"
-						aria-label="Buscar em todas as sessões"
-					/>
-				</div>
-				{sessionHits.length > 0 ? (
-					<div className="session-hits">
-						{sessionHits.map((hit, index) => (
-							<button
-								key={`${hit.sessionPath}-${hit.line}-${index}`}
-								className="session-hit"
-								onClick={() => void resumeSession(hit.sessionPath)}
-								type="button"
-								title={hit.sessionPath}
-							>
-								<span className="mono session-hit-role">{hit.role ?? "?"}</span>
-								<span className="session-hit-text">{hit.snippet}</span>
-							</button>
-						))}
-					</div>
-				) : null}
-				<div className="session-list" role="list" aria-label="Sessões">
-					{sessions.map((session) => {
-						const isRenaming = renaming === session.sessionFile;
-						if (isRenaming) {
-							return (
-								<div key={session.sessionId} className="session-item active">
-									<input
-										className="session-rename"
-										defaultValue={session.name ?? session.sessionId.slice(0, 8)}
-										aria-label="Renomear sessão"
-										autoFocus
-										onBlur={(e) => void renameSession(session.sessionFile, e.target.value)}
-										onKeyDown={(e) => {
-											if (e.key === "Enter") void renameSession(session.sessionFile, e.currentTarget.value);
-											if (e.key === "Escape") setRenaming(null);
-										}}
-									/>
-								</div>
-							);
-						}
-						return (
-							<button
-								key={session.sessionId}
-								className={`session-item${activeSession === session.sessionFile ? " active" : ""}`}
-								onClick={() => void resumeSession(session.sessionFile)}
-								onDoubleClick={() => setRenaming(session.sessionFile)}
-								onContextMenu={(e) => {
-									e.preventDefault();
-									const current = folders.entries[session.sessionFile]?.folder ?? null;
-									enqueueDialog({
-										id: `local-folder-${session.sessionFile}`,
-										method: "input",
-										title: `Pasta de "${session.name ?? session.sessionId.slice(0, 8)}"`,
-										placeholder: current ?? "ex.: clientes/acme",
-									});
-								}}
-								type="button"
-								title={`${session.sessionFile}\nDuplo clique para renomear`}
-							>
-								<span className="session-title">{session.name ?? session.sessionId.slice(0, 8)}</span>
-								<span className="session-sub">
-									{new Date(session.modifiedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} · {session.messageCount ?? 0} msgs
-									{folders.entries[session.sessionFile]?.folder ? (
-										<span className="session-folder">{folders.entries[session.sessionFile]?.folder}</span>
-									) : null}
-									{folders.entries[session.sessionFile]?.tags?.map((tag) => (
-										<span key={tag} className="session-tag">#{tag}</span>
-									))}
+						{sidebarView === "files" ? (
+							<div className="sidebar-view">
+							<div className="sidebar-section">
+								<span className="sidebar-section-title">Arquivos</span>
+								<span className="sidebar-section-right">
+									<span className="count">{roots.length}</span>
+									<button
+										className="icon-btn icon-btn--tiny"
+										onClick={() => enqueueDialog({ id: `local-root-${Date.now()}`, method: "input", title: "Adicionar pasta ao workspace", placeholder: "/caminho/do/projeto" })}
+										title="Adicionar raiz"
+										aria-label="Adicionar pasta ao workspace"
+										type="button"
+									>
+										<Icon d={ICONS.plus} size={11} />
+									</button>
 								</span>
-							</button>
-						);
-					})}
-					{sessions.length === 0 ? <div className="session-empty">Nenhuma sessão ainda. Abra um projeto para começar.</div> : null}
-				</div>
+							</div>
+							<div className="file-tree">
+								{roots.length === 0 ? <div className="session-empty">Abra um projeto para ver os arquivos.</div> : null}
+								{roots.map((root) => (
+									<div key={root} className="tree-root">
+										<button
+											className="tree-row tree-root-row"
+											onClick={() => {
+												const opening = !treeOpen[root];
+												workspaceStore.setState((prev) => ({ ...prev, treeOpen: { ...prev.treeOpen, [root]: opening } }));
+												if (opening) void loadTree(root);
+											}}
+											type="button"
+											title={root}
+											aria-expanded={Boolean(treeOpen[root])}
+										>
+											<Icon d={treeOpen[root] ? ICONS.chevronDown : ICONS.chevronRight} size={10} />
+											<Icon d={ICONS.folder} size={11} />
+											<span className="tree-name">{root.split("/").filter(Boolean).at(-1) ?? root}</span>
+										</button>
+										{treeOpen[root] ? <TreeNodes nodes={treeByRoot[root] ?? []} depth={0} onOpen={(path) => void openFile(path)} /> : null}
+									</div>
+								))}
+							</div>
+							</div>
+						) : (
+							<div className="sidebar-view">
+							<div className="session-search">
+								<Icon d={ICONS.search} size={11} />
+								<input
+									className="field session-search-input"
+									value={sessionQuery}
+									onChange={(e) => void searchAllSessions(e.target.value)}
+									placeholder="Buscar em todas as sessões"
+									aria-label="Buscar em todas as sessões"
+								/>
+							</div>
+							{sessionHits.length > 0 ? (
+								<div className="session-hits">
+									{sessionHits.map((hit, index) => (
+										<button
+											key={`${hit.sessionPath}-${hit.line}-${index}`}
+											className="session-hit"
+											onClick={() => {
+												panelStore.setState({ activePanel: "chat" });
+												void resumeSession(hit.sessionPath);
+											}}
+											type="button"
+											title={hit.sessionPath}
+										>
+											<span className="mono session-hit-role">{hit.role ?? "?"}</span>
+											<span className="session-hit-text">{hit.snippet}</span>
+										</button>
+									))}
+								</div>
+							) : null}
+							<div className="session-list" role="group" aria-label="Sessões">
+								{sessions.map((session) => {
+									const isRenaming = renaming === session.sessionFile;
+									if (isRenaming) {
+										return (
+											<div key={session.sessionId} className="session-item active">
+												<input
+													className="session-rename"
+													defaultValue={session.name ?? session.sessionId.slice(0, 8)}
+													aria-label="Renomear sessão"
+													autoFocus
+													onBlur={(e) => void renameSession(session.sessionFile, e.target.value)}
+													onKeyDown={(e) => {
+														if (e.key === "Enter") void renameSession(session.sessionFile, e.currentTarget.value);
+														if (e.key === "Escape") setRenaming(null);
+													}}
+												/>
+											</div>
+										);
+									}
+									return (
+										<button
+											key={session.sessionId}
+											className={`session-item${activeSession === session.sessionFile ? " active" : ""}`}
+											onClick={() => {
+												panelStore.setState({ activePanel: "chat" });
+												void resumeSession(session.sessionFile);
+											}}
+											aria-current={activeSession === session.sessionFile ? "true" : undefined}
+											onDoubleClick={() => setRenaming(session.sessionFile)}
+											onContextMenu={(e) => {
+												e.preventDefault();
+												const current = folders.entries[session.sessionFile]?.folder ?? null;
+												enqueueDialog({
+													id: `local-folder-${session.sessionFile}`,
+													method: "input",
+													title: `Pasta de "${session.name ?? session.sessionId.slice(0, 8)}"`,
+													placeholder: current ?? "ex.: clientes/acme",
+												});
+											}}
+											type="button"
+											title={`${session.sessionFile}\nDuplo clique para renomear`}
+										>
+											<span className="session-title">{session.name ?? session.sessionId.slice(0, 8)}</span>
+											<span className="session-sub">
+												{new Date(session.modifiedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} · {session.messageCount ?? 0} msgs
+												{folders.entries[session.sessionFile]?.folder ? (
+													<span className="session-folder">{folders.entries[session.sessionFile]?.folder}</span>
+												) : null}
+												{folders.entries[session.sessionFile]?.tags?.map((tag) => (
+													<span key={tag} className="session-tag">#{tag}</span>
+												))}
+											</span>
+										</button>
+									);
+								})}
+								{sessions.length === 0 ? <div className="session-empty">Nenhuma sessão ainda. Abra um projeto para começar.</div> : null}
+							</div>
+							</div>
+						)}
+					</>
+				) : null}
 				<div className="sidebar-footer">
 					<span className={`dot ${state ? "dot--ok" : rpcError ? "dot--danger" : ""}`} />
 					CLI {env?.cliVersion ?? "?"} · v{env?.appVersion ?? "0.1.0"}
@@ -1349,26 +1458,91 @@ export function App() {
 			</aside>
 
 			<div className="main">
-				<header className="topbar">
-					<span className="crumb">{view === "chat" ? state?.sessionName ?? (mode === "buddy" ? "Buddy" : "Nova conversa") : VIEW_LABELS[view]}</span>
-					<span className="status" role="status" aria-live="polite" title={statusText}>
+				<header className="topbar" data-tauri-drag-region>
+					<div className="workspace-location" data-tauri-drag-region>
+						<span className="workspace-project" title={state?.cwd}>
+							<span>{projectName ?? "Workspace local"}</span>
+						</span>
+						<span className="location-divider" aria-hidden="true">/</span>
+						<span className="crumb" title={state?.sessionName}>
+							{view === "chat" ? state?.sessionName ?? (mode === "buddy" ? "Buddy" : "Nova conversa") : VIEW_LABELS[view]}
+						</span>
+					</div>
+					<button
+						type="button"
+						className="status status-btn"
+						role="status"
+						aria-live="polite"
+						title={statusText}
+						onClick={() => panelStore.setState({ activePanel: "context" })}
+					>
 						<span className={`dot ${status.dot}`} />
-						<span className="status-text">{statusText}</span>
+						<span className="status-text">{status.text}</span>
 						{meter ? (
-							<span className="meter">
+							<span className="meter" aria-hidden="true">
 								{Array.from({ length: 10 }, (_, i) => (
 									<i key={i} className={i < meter.filled ? meter.cls : ""} />
 								))}
 							</span>
 						) : null}
 						{usage.tokens > 0 ? <span className="mono">{Math.round(usage.tokens / 100) / 10}k · ${usage.cost.toFixed(4)}</span> : null}
-					</span>
-					<div className="view-tabs" role="tablist" aria-label="Áreas do app">
-						{(["chat", "terminal", "sandbox", "review", "git", "context", "settings"] as const).map((tab) => (
+					</button>
+					<div className="topbar-actions">
+						{state?.isStreaming ? (
+							<button className="btn btn--danger btn--sm" onClick={abort} type="button">
+								<Square size={11} />
+								<span className="topbar-act-label">Parar</span>
+							</button>
+						) : null}
+						{state?.isCompacting ? <span className="chip">compactando…</span> : null}
+						<button className="btn btn--ghost btn--sm" onClick={() => void cloneSession()} disabled={!state?.sessionId} title="Clonar sessão" aria-label="Clonar sessão" type="button">
+							<Copy size={13} />
+							<span className="topbar-act-label">Clonar</span>
+						</button>
+						<button className="btn btn--ghost btn--sm" onClick={() => void compactSession()} disabled={!state?.sessionId} title="Compactar histórico" aria-label="Compactar histórico" type="button">
+							<Shrink size={13} />
+							<span className="topbar-act-label">Compactar</span>
+						</button>
+						<button className="btn btn--ghost btn--sm" onClick={() => void exportSession()} disabled={!state?.sessionId} title="Exportar sessão" aria-label="Exportar sessão" type="button">
+							<Download size={13} />
+							<span className="topbar-act-label">Exportar</span>
+						</button>
+					</div>
+					<div className="window-controls">
+						<button className="btn btn--ghost btn--icon btn--sm window-btn" onClick={() => void run({ type: "windowControl", action: "minimize" })} type="button" aria-label="Minimizar" title="Minimizar">
+							<Minus size={13} />
+						</button>
+						<button
+							className="btn btn--ghost btn--icon btn--sm window-btn"
+							onClick={() => {
+								void run({ type: "windowControl", action: "maximize" }).then((res) => {
+									if (res.ok && res.data && typeof (res.data as { maximized?: boolean }).maximized === "boolean") {
+										setMaximized(Boolean((res.data as { maximized?: boolean }).maximized));
+									} else {
+										setMaximized((m) => !m);
+									}
+								});
+							}}
+							type="button"
+							aria-label={maximized ? "Restaurar janela" : "Maximizar"}
+							title={maximized ? "Restaurar janela" : "Maximizar"}
+						>
+							{maximized ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+						</button>
+						<button className="btn btn--ghost btn--icon btn--sm window-btn window-btn--close" onClick={() => void run({ type: "windowControl", action: "close" })} type="button" aria-label="Fechar" title="Fechar">
+							<X size={13} />
+						</button>
+					</div>
+				</header>
+
+				<div className="workspace-toolbar">
+					<nav className="view-tabs" role="tablist" aria-label="Áreas do workspace">
+						{(["chat", "review", "git", "context", "sandbox", "settings"] as const).map((tab) => (
 							<button
 								key={tab}
 								role="tab"
 								aria-selected={view === tab}
+								aria-pressed={view === tab}
 								className={`view-tab${view === tab ? " is-on" : ""}`}
 								onClick={() => {
 									panelStore.setState({ activePanel: tab });
@@ -1376,43 +1550,54 @@ export function App() {
 								}}
 								type="button"
 							>
-								{tab === "chat" ? "Chat" : VIEW_LABELS[tab]}
+								{VIEW_LABELS[tab]}
 							</button>
 						))}
-					</div>
-					<div className="topbar-actions">
-						{state?.isStreaming ? (
-							<button className="btn btn--danger btn--sm" onClick={abort} type="button">
-								<Icon d={ICONS.stop} size={12} />
-								<span className="topbar-act-label">Parar</span>
-							</button>
+					</nav>
+					<div className="workspace-tools" role="group" aria-label="Painéis da conversa">
+						<button
+							className={`btn btn--ghost btn--sm${findOpen ? " is-on" : ""}`}
+							aria-pressed={findOpen}
+							onClick={() => panelStore.setState((s) => ({ ...s, findOpen: !s.findOpen }))}
+							title="Buscar na tela (Ctrl/Cmd+F)"
+							type="button"
+						>
+							<Search size={13} />
+							<span>Buscar</span>
+						</button>
+						{mode === "main" ? (
+							<>
+								<button
+									className={`btn btn--ghost btn--sm${view === "chat" && terminalOpen ? " is-on" : ""}`}
+									aria-pressed={view === "chat" && terminalOpen}
+									onClick={() => {
+										setTerminalOpen(view !== "chat" || !terminalOpen);
+										panelStore.setState({ activePanel: "chat" });
+									}}
+									title="Alternar terminal PTY"
+									type="button"
+								>
+									<TerminalIcon size={13} />
+									<span>Terminal</span>
+								</button>
+								<button
+									ref={inspectorToggleRef}
+									className={`btn btn--ghost btn--sm${view === "chat" && inspectorOpen ? " is-on" : ""}`}
+									aria-expanded={view === "chat" && inspectorOpen}
+									onClick={() => {
+										setInspectorOpen(view !== "chat" || !inspectorOpen);
+										panelStore.setState({ activePanel: "chat" });
+									}}
+									title="Alternar inspetor"
+									type="button"
+								>
+									<PanelRight size={13} />
+									<span>Inspecionar</span>
+								</button>
+							</>
 						) : null}
-						{state?.isCompacting ? <span className="chip">compactando…</span> : null}
-						<button className="btn btn--ghost btn--sm" onClick={() => void cloneSession()} disabled={!state?.sessionId} title="Clonar sessão" aria-label="Clonar sessão" type="button">
-							<Icon d={ICONS.clone} size={12} />
-							<span className="topbar-act-label">Clonar</span>
-						</button>
-						<button className="btn btn--ghost btn--sm" onClick={() => void compactSession()} disabled={!state?.sessionId} title="Compactar histórico" aria-label="Compactar histórico" type="button">
-							<Icon d={ICONS.compress} size={12} />
-							<span className="topbar-act-label">Compactar</span>
-						</button>
-						<button className="btn btn--ghost btn--sm" onClick={() => void exportSession()} disabled={!state?.sessionId} title="Exportar HTML" aria-label="Exportar HTML" type="button">
-							<Icon d={ICONS.export} size={12} />
-							<span className="topbar-act-label">Exportar</span>
-						</button>
 					</div>
-					<div className="window-controls">
-						<button className="btn btn--icon btn--sm window-btn" onClick={() => void run({ type: "windowControl", action: "minimize" })} type="button" aria-label="Minimizar" title="Minimizar">
-							<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" /></svg>
-						</button>
-						<button className="btn btn--icon btn--sm window-btn" onClick={() => void run({ type: "windowControl", action: "maximize" })} type="button" aria-label="Maximizar" title="Maximizar">
-							<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="2.2" y="2.2" width="5.6" height="5.6" rx="1" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
-						</button>
-						<button className="btn btn--icon btn--sm window-btn window-btn--close" onClick={() => void run({ type: "windowControl", action: "close" })} type="button" aria-label="Fechar" title="Fechar">
-							<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.6 2.6l4.8 4.8M7.4 2.6l-4.8 4.8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" /></svg>
-						</button>
-					</div>
-				</header>
+				</div>
 
 				{findOpen ? (
 					<div className="findbar">
@@ -1423,15 +1608,15 @@ export function App() {
 							value={findText}
 							onChange={(e) => {
 								panelStore.setState({ findText: e.target.value });
-								window.noishi.find.query(e.target.value, true);
+								platform.find.query(e.target.value, true);
 							}}
 							onKeyDown={(e) => {
 								if (e.key === "Enter") {
 									e.preventDefault();
-									window.noishi.find.query(findText, !e.shiftKey);
+									platform.find.query(findText, !e.shiftKey);
 								}
 								if (e.key === "Escape") {
-									window.noishi.find.clear();
+									platform.find.clear();
 									panelStore.setState({ findOpen: false, findText: "", findResult: { matches: 0, active: 0 } });
 								}
 							}}
@@ -1439,16 +1624,16 @@ export function App() {
 							aria-label="Localizar no chat"
 						/>
 						<span className="mono findbar-count">{findText ? `${findResult.active}/${findResult.matches}` : ""}</span>
-						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => window.noishi.find.query(findText, false)} disabled={!findText} title="Anterior" aria-label="Ocorrência anterior" type="button">
+						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => platform.find.query(findText, false)} disabled={!findText} title="Anterior" aria-label="Ocorrência anterior" type="button">
 							<Icon d={ICONS.chevronUp} size={12} />
 						</button>
-						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => window.noishi.find.query(findText, true)} disabled={!findText} title="Próximo" aria-label="Próxima ocorrência" type="button">
+						<button className="btn btn--ghost btn--icon btn--sm" onClick={() => platform.find.query(findText, true)} disabled={!findText} title="Próximo" aria-label="Próxima ocorrência" type="button">
 							<Icon d={ICONS.chevronDown} size={12} />
 						</button>
 						<button
 							className="btn btn--ghost btn--icon btn--sm"
 							onClick={() => {
-								window.noishi.find.clear();
+								platform.find.clear();
 								panelStore.setState({ findOpen: false, findText: "", findResult: { matches: 0, active: 0 } });
 							}}
 							title="Fechar busca"
@@ -1530,177 +1715,428 @@ export function App() {
 					</div>
 				) : view === "terminal" ? (
 					<div className="terminal-pane">
-						<Suspense fallback={<div className="panel-empty">Carregando terminal…</div>}>
-							<TerminalView cwd={state?.cwd ?? "~"} />
-						</Suspense>
+						{terminal(state?.cwd ?? "~")}
 					</div>
 				) : (
-					<div
-						className="chat"
-						ref={scrollRef}
-						onScroll={(e) => {
-							const el = e.currentTarget;
-							pinnedBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-						}}
-					>
-						{rpcError ? (
-							<div className="banner banner--danger" role="alert">
-								<Icon d={ICONS.alert} className="ic" />
-								<div className="grow"><b>Agente RPC indisponível.</b> {rpcError}.</div>
-								<button className="btn btn--sm" onClick={() => void reconnectRpc()} disabled={reconnecting} type="button">
-									{reconnecting ? "Reconectando…" : "Reconectar"}
-								</button>
-							</div>
-						) : null}
-						{blocks.length === 0 ? (
-							<div className="greeting">
-								<h1>{greeting()}</h1>
-								<p>{rpcError ? "Configure NOISHI_CLI_ROOT ou instale o CLI para iniciar uma sessão." : "Noishi está pronto."}</p>
-								<p className="greeting-meta">CLI {env?.cliVersion ?? "?"} · {env?.cliPath ?? "não encontrado"}</p>
-							</div>
-						) : (
-							<div className="chat-inner">
-								{state?.isCompacting ? (
-									<div className="banner banner--warn">
-										<Icon d={ICONS.compress} className="ic" />
-										<div><b>Compactando histórico.</b> O resumo substitui as mensagens antigas; as recentes ficam intactas.</div>
-									</div>
+					<WorkspaceShell
+						showSecondary={mode === "main" && inspectorOpen}
+						primary={
+							<>
+								<div
+									className="chat"
+									ref={scrollRef}
+									onScroll={(e) => {
+										const el = e.currentTarget;
+										pinnedBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+									}}
+								>
+									{rpcError ? (
+										<div className="banner banner--danger" role="alert">
+											<Icon d={ICONS.alert} className="ic" />
+											<div className="grow"><b>Agente RPC indisponível.</b> {rpcError}.</div>
+											<button className="btn btn--sm" onClick={() => void reconnectRpc()} disabled={reconnecting} type="button">
+												<RefreshCw size={12} className={reconnecting ? "spin" : ""} />
+												{reconnecting ? "Reconectando…" : "Reconectar"}
+											</button>
+										</div>
+									) : null}
+									{blocks.length === 0 ? (
+										<div className="greeting">
+											<span className="workspace-emblem"><Mark size={28} /></span>
+											<h1>{projectName ? `Pronto para trabalhar em ${projectName}.` : "Seu próximo projeto."}</h1>
+											{rpcError ? (
+												<p>Configure NOISHI_CLI_ROOT ou instale o CLI para iniciar uma sessão.</p>
+											) : (
+												<p>Peça ao agente para explorar, explicar ou alterar seu código — com checkpoints antes de qualquer commit no Git.</p>
+											)}
+											<div className="greeting-actions">
+												<button className="btn btn--primary start-action" type="button" onClick={() => composerRef.current?.focus()}>
+													<MessageSquarePlus size={14} /> Escrever uma tarefa
+												</button>
+												<button className="btn start-action" type="button" onClick={openProject}>
+													<FolderPlus size={14} /> Abrir projeto…
+												</button>
+											</div>
+										</div>
+									) : (
+										<div className="chat-inner">
+											{state?.isCompacting ? (
+												<div className="banner banner--warn">
+													<Icon d={ICONS.compress} className="ic" />
+													<div><b>Compactando histórico.</b> O resumo substitui as mensagens antigas; as recentes ficam intactas.</div>
+												</div>
+											) : null}
+											{needsInput ? (
+												<div className="banner banner--accent">
+													<Icon d={ICONS.alert} className="ic" />
+													<div><b>Esta sessão está aguardando sua resposta.</b> Aberta pela rota <span className="mono">noishi://code/needs-input</span>.</div>
+												</div>
+											) : null}
+											{blocks.map((block) => (
+												<ChatBlockRow
+													key={block.id}
+													block={block}
+													onFork={(entryId) => void forkFrom(entryId)}
+													onCopy={copyText}
+													onEdit={handleEditBlock}
+													icons={blockIcons}
+												/>
+											))}
+										</div>
+									)}
+								</div>
+								{renderComposer()}
+								{mode === "main" && terminalOpen ? (
+									<section className="terminal-dock" aria-label="Terminal do projeto">
+										<div className="terminal-dock-head">
+											<TerminalIcon size={13} />
+											<span className="mono">PTY</span>
+											<span className="terminal-dock-path mono" title={state?.cwd}>{state?.cwd ?? "~"}</span>
+											<button className="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Fechar terminal" onClick={() => setTerminalOpen(false)}>
+												<X size={13} />
+											</button>
+										</div>
+										<div className="terminal-pane">{terminal(state?.cwd ?? "~")}</div>
+									</section>
 								) : null}
-								{needsInput ? (
-									<div className="banner banner--accent">
-										<Icon d={ICONS.alert} className="ic" />
-										<div><b>Esta sessão está aguardando sua resposta.</b> Aberta pela rota <span className="mono">noishi://code/needs-input</span>.</div>
-									</div>
-								) : null}
-								{blocks.map((block) => (
-									<ChatBlockRow
-										key={block.id}
-										block={block}
-										onFork={(entryId) => void forkFrom(entryId)}
-										onCopy={copyText}
-										onEdit={handleEditBlock}
-										icons={blockIcons}
-									/>
-								))}
-							</div>
-						)}
-					</div>
+							</>
+						}
+						secondary={
+							<aside className="workspace-inspector" aria-label="Inspeção da conversa">
+								<div className="inspector-tabs" role="tablist" aria-label="Visões da inspeção">
+									<button className="view-tab" role="tab" type="button" aria-selected={inspectorView === "activity"} aria-pressed={inspectorView === "activity"} onClick={() => setInspectorView("activity")}>
+										Atividade <span className="count">{blocks.filter((b) => b.kind === "tool").length}</span>
+									</button>
+									<button className="view-tab" role="tab" type="button" aria-selected={inspectorView === "changes"} aria-pressed={inspectorView === "changes"} onClick={() => setInspectorView("changes")}>
+										Alterações <span className="count">{blocks.filter((b) => b.kind === "tool" && (b.toolName === "edit" || b.toolName === "write")).length}</span>
+									</button>
+									<button className="btn btn--ghost btn--icon btn--sm inspector-close" type="button" onClick={closeInspector} aria-label="Fechar inspeção">
+										<X size={13} />
+									</button>
+								</div>
+								{inspectorView === "activity" ? (
+									<ActivityTimeline blocks={blocks} isStreaming={Boolean(state?.isStreaming)} />
+								) : (
+									<ChangesPanel blocks={blocks} onOpenReview={() => panelStore.setState({ activePanel: "review" })} />
+								)}
+							</aside>
+						}
+					/>
 				)}
 
 				{pendingDialog[0] ? <DialogLayer dialog={pendingDialog[0]} onAnswer={handleDialogAnswer} /> : null}
+				{toast ? <div className="toast-banner" role="status" aria-live="polite">{toast}</div> : null}
 
-				{view === "chat" || mode === "buddy" ? (
-					<div className="composer-wrap">
-						<div className="composer">
-							{popoverOpen ? (
-								<div className="popover">
+				{view !== "chat" && mode === "buddy" ? renderComposer() : null}
+			</div>
+		</div>
+	);
+
+	function renderComposer(): JSX.Element {
+		const THINKING_LABELS: Record<string, string> = {
+			off: "Desligado",
+			minimal: "Mínimo",
+			low: "Baixo",
+			medium: "Médio",
+			high: "Alto",
+		};
+		const activeThinking = state?.thinkingLevel ?? "medium";
+		const extCount = extensions.enabledServers.length + extensions.skills.length;
+
+		return (
+			<div className="composer-wrap" ref={composerWrapRef}>
+				<div className="composer">
+					<div
+						className="composer-resize composer-resize--top"
+						onPointerDown={(e) => {
+							const startY = e.clientY;
+							const startH = composerHeight;
+							let finalH = startH;
+							const move = (ev: PointerEvent): void => {
+								finalH = Math.max(48, Math.min(400, startH - (ev.clientY - startY)));
+								setComposerHeight(finalH);
+							};
+							const up = (): void => {
+								window.removeEventListener("pointermove", move);
+								window.removeEventListener("pointerup", up);
+								void run({ type: "setPrefs", patch: { composerHeight: finalH } });
+							};
+							window.addEventListener("pointermove", move);
+							window.addEventListener("pointerup", up);
+						}}
+						title="Arraste para redimensionar"
+					/>
+					{attachments.length > 0 ? (
+						<div className="attach-row">
+							{attachments.map((file, index) => (
+								<span key={`${file.name}-${index}`} className="attach-chip">
+									<img src={file.dataUrl} alt={file.name} />
+									<span className="attach-name">{file.name}</span>
+									<button
+										className="btn btn--ghost btn--icon btn--sm"
+										onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))}
+										title="Remover anexo"
+										aria-label={`Remover anexo ${file.name}`}
+										type="button"
+									>
+										<X size={10} />
+									</button>
+								</span>
+							))}
+						</div>
+					) : null}
+					{queued.length > 0 ? (
+						<div className="queued-row">
+							{queued.map((message, index) => (
+								<span key={`${message}-${index}`} className="queued-chip">
+									<span className="mono">Na fila:</span>
+									{message.slice(0, 60)}
+									<button
+										className="btn btn--ghost btn--icon btn--sm"
+										onClick={() => sessionStore.setState((prev) => ({ ...prev, queued: prev.queued.filter((_, i) => i !== index) }))}
+										title="Remover da fila"
+										aria-label="Remover mensagem da fila"
+										type="button"
+									>
+										<X size={10} />
+									</button>
+								</span>
+							))}
+						</div>
+					) : null}
+					<textarea
+						ref={composerRef}
+						value={input}
+						style={{ height: composerHeight }}
+						onChange={(e) => {
+							const value = e.target.value;
+							setInput(value);
+							setSlashOpen(value.startsWith("/") && !value.includes(" "));
+							const at = value.lastIndexOf("@");
+							const mention = at >= 0 && !/\s/.test(value.slice(at));
+							setMentionOpen(mention);
+							if (mention) void searchMentions(value.slice(at + 1));
+						}}
+						onPaste={(e) => {
+							const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+							if (file) {
+								e.preventDefault();
+								attachImage(file);
+							}
+						}}
+						onDragOver={(e) => e.preventDefault()}
+						onDrop={(e) => {
+							e.preventDefault();
+							for (const file of e.dataTransfer.files) {
+								if (file.type.startsWith("image/")) attachImage(file);
+								else void file.text().then((text) => setInput((prev) => `${prev}${prev ? "\n" : ""}${text}`));
+							}
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Enter" && !e.shiftKey) {
+								e.preventDefault();
+								if (state?.isStreaming && e.altKey) void steer();
+								else if (state?.isStreaming) queueFollowUp();
+								else void sendPrompt();
+								return;
+							}
+							if (e.key === "ArrowUp" && !input.trim()) {
+								e.preventDefault();
+								navigateHistory(-1);
+							}
+							if (e.key === "ArrowDown" && historyIndex >= 0) {
+								e.preventDefault();
+								navigateHistory(1);
+							}
+							if (e.key === "Escape") {
+								setSlashOpen(false);
+								setMentionOpen(false);
+								setSavedOpen(false);
+								setComposerMenu(null);
+								panelStore.setState({ popoverOpen: false });
+							}
+						}}
+						placeholder="Descreva uma tarefa, use / para comandos ou @ para mencionar arquivos… (Enter envia · Alt+Enter direciona)"
+						aria-label="Mensagem para o agente"
+						rows={1}
+					/>
+					<div className="composer-bar">
+						<div className="composer-anchor">
+							<button
+								className={`composer-tool-btn${composerMenu === "model" || popoverOpen ? " is-on" : ""}`}
+								aria-expanded={composerMenu === "model" || popoverOpen}
+								onClick={() => {
+									setSavedOpen(false);
+									setSlashOpen(false);
+									setMentionOpen(false);
+									panelStore.setState({ popoverOpen: false });
+									setComposerMenu((m) => (m === "model" ? null : "model"));
+									if (!models.length) void loadModels();
+								}}
+								type="button"
+								title="Selecionar modelo"
+							>
+								<span>{state?.model?.id ?? "modelo"}</span>
+								<ChevronDown size={12} />
+							</button>
+							{composerMenu === "model" || popoverOpen ? (
+								<div className="popover composer-popover">
 									<div className="popover-label">Modelo</div>
 									<div className="popover-scroll">
-										{models.length === 0 ? <div className="popover-item">nenhum modelo listado</div> : null}
+										{models.length === 0 ? <div className="popover-item">Nenhum modelo listado (verifique RPC)</div> : null}
 										{models.map((model) => {
 											const active = state?.model?.id === model.id && state?.model?.provider === model.provider;
 											return (
 												<button
 													key={`${model.provider}/${model.id}`}
 													className={`popover-item${active ? " is-on" : ""}`}
-													onClick={() => void changeModel(model.provider, model.id)}
+													onClick={() => {
+														void changeModel(model.provider, model.id);
+														setComposerMenu(null);
+														panelStore.setState({ popoverOpen: false });
+													}}
 													type="button"
 												>
 													<span className="grow">{model.id}</span>
 													<small>{model.provider}</small>
-													{active ? <Icon d={ICONS.check} size={12} /> : null}
+													{active ? <Check size={13} /> : null}
 												</button>
 											);
 										})}
 									</div>
-									<div className="popover-sep" />
-									<div className="popover-label">Raciocínio</div>
-									<div className="popover-chips">
-										{["off", "minimal", "low", "medium", "high"].map((level) => (
+								</div>
+							) : null}
+						</div>
+
+						<div className="composer-anchor">
+							<button
+								className={`composer-tool-btn${composerMenu === "thinking" ? " is-on" : ""}`}
+								aria-expanded={composerMenu === "thinking"}
+								onClick={() => {
+									setSavedOpen(false);
+									setSlashOpen(false);
+									setMentionOpen(false);
+									panelStore.setState({ popoverOpen: false });
+									setComposerMenu((m) => (m === "thinking" ? null : "thinking"));
+								}}
+								type="button"
+								title="Nível de raciocínio"
+							>
+								<Brain size={13} style={{ color: activeThinking !== "off" ? "var(--accent)" : undefined }} />
+								<span>{THINKING_LABELS[activeThinking] ?? activeThinking}</span>
+								<ChevronDown size={12} />
+							</button>
+							{composerMenu === "thinking" ? (
+								<div className="popover composer-popover">
+									<div className="popover-label">Nível de raciocínio</div>
+									{(["off", "minimal", "low", "medium", "high"] as const).map((level) => {
+										const active = activeThinking === level;
+										return (
 											<button
 												key={level}
 												type="button"
-												className={`chip${state?.thinkingLevel === level ? " is-on" : ""}`}
-												onClick={() => void changeThinking(level)}
+												className={`popover-item${active ? " is-on" : ""}`}
+												onClick={() => {
+													void changeThinking(level);
+													setComposerMenu(null);
+												}}
 											>
-												{level}
+												<span className="grow">{THINKING_LABELS[level]}</span>
+												<small>{level}</small>
+												{active ? <Check size={13} /> : null}
 											</button>
-										))}
-									</div>
-									<div className="popover-sep" />
-									<button className={`popover-item${extensionsOpen ? " is-on" : ""}`} onClick={() => { setExtensionsOpen((o) => !o); void loadExtensions(); }} type="button">
-										<Icon d={ICONS.spark} size={13} />
-										<span className="grow">Extensões</span>
-										<small>
-											{extensions.enabledServers.length}/{extensions.mcpServers.length} MCP · {extensions.skills.length} skills
-										</small>
-									</button>
-									{extensionsOpen ? (
-										<div className="settings-ext">
-											<div className="settings-ext-label">MCP servers</div>
-											{extensions.mcpServers.length === 0 ? <div className="settings-ext-empty">Nenhum instalado.</div> : null}
-											{extensions.mcpServers.map((name) => {
-												const on = extensions.enabledServers.includes(name);
-												return (
-													<div key={name} className="settings-ext-row">
-														<button
-															className={`settings-toggle${on ? " is-on" : ""}`}
-															onClick={() => void toggleServer(name, !on)}
-															title={on ? "Desativar" : "Ativar"}
-															aria-label={`${on ? "Desativar" : "Ativar"} ${name}`}
-															type="button"
-															aria-pressed={on}
-														>
-															<span className="settings-toggle-knob" />
-														</button>
-														<span className="settings-ext-name">{name}</span>
-														<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void removeInstalled("mcp", name)} title="Remover" aria-label={`Remover ${name}`} type="button">
-															<Icon d={ICONS.x} size={11} />
-														</button>
-													</div>
-												);
-											})}
-											<div className="settings-ext-label">Skills</div>
-											{extensions.skills.length === 0 ? <div className="settings-ext-empty">Nenhuma instalada.</div> : null}
-											{extensions.skills.map((name) => (
+										);
+									})}
+								</div>
+							) : null}
+						</div>
+
+						<div className="composer-anchor">
+							<button
+								className={`composer-tool-btn${composerMenu === "extensions" ? " is-on" : ""}`}
+								aria-expanded={composerMenu === "extensions"}
+								onClick={() => {
+									setSavedOpen(false);
+									setSlashOpen(false);
+									setMentionOpen(false);
+									panelStore.setState({ popoverOpen: false });
+									setComposerMenu((m) => (m === "extensions" ? null : "extensions"));
+									void loadExtensions();
+								}}
+								type="button"
+								title="Extensões MCP e Skills"
+							>
+								<Plug size={13} />
+								<span>Extensões{extCount > 0 ? ` (${extCount})` : ""}</span>
+								<ChevronDown size={12} />
+							</button>
+							{composerMenu === "extensions" ? (
+								<div className="popover composer-popover">
+									<div className="popover-label">Servidores MCP ({extensions.enabledServers.length}/{extensions.mcpServers.length})</div>
+									<div className="settings-ext">
+										{extensions.mcpServers.length === 0 ? <div className="settings-ext-empty">Nenhum instalado.</div> : null}
+										{extensions.mcpServers.map((name) => {
+											const on = extensions.enabledServers.includes(name);
+											return (
 												<div key={name} className="settings-ext-row">
+													<button
+														className={`settings-toggle${on ? " is-on" : ""}`}
+														onClick={() => void toggleServer(name, !on)}
+														title={on ? "Desativar" : "Ativar"}
+														aria-label={`${on ? "Desativar" : "Ativar"} ${name}`}
+														type="button"
+														aria-pressed={on}
+													>
+														<span className="settings-toggle-knob" />
+													</button>
 													<span className="settings-ext-name">{name}</span>
-													<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void removeInstalled("skill", name)} title="Remover" aria-label={`Remover ${name}`} type="button">
-														<Icon d={ICONS.x} size={11} />
+													<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void removeInstalled("mcp", name)} title="Remover" aria-label={`Remover ${name}`} type="button">
+														<X size={11} />
 													</button>
 												</div>
-											))}
-											<button className="popover-item accent" onClick={installExtension} type="button">
-												<Icon d={ICONS.plus} size={13} />
-												<span className="grow">Instalar .mcpb ou .skill</span>
-											</button>
-										</div>
-									) : null}
-								</div>
-							) : null}
-							{mentionOpen && mentionHits.length > 0 ? (
-								<div className="slash-menu">
-									{mentionHits.map((hit) => (
-										<button
-											key={hit.path}
-											className="slash-item"
-											type="button"
-											onClick={() => {
-												setInput((prev) => {
-													const at = prev.lastIndexOf("@");
-													return `${prev.slice(0, at)}@${hit.rel} `;
-												});
-												setMentionOpen(false);
-											}}
-										>
-											<span className="mono">@{hit.rel}</span>
+											);
+										})}
+										<div className="settings-ext-label">Skills (.skill / .mcpb)</div>
+										{extensions.skills.length === 0 ? <div className="settings-ext-empty">Nenhuma instalada.</div> : null}
+										{extensions.skills.map((name) => (
+											<div key={name} className="settings-ext-row">
+												<span className="settings-ext-name">{name}</span>
+												<button className="btn btn--ghost btn--icon btn--sm" onClick={() => void removeInstalled("skill", name)} title="Remover" aria-label={`Remover ${name}`} type="button">
+													<X size={11} />
+												</button>
+											</div>
+										))}
+										<button className="popover-item accent" onClick={() => { setComposerMenu(null); installExtension(); }} type="button">
+											<Plus size={13} />
+											<span className="grow">Instalar .mcpb / .skill…</span>
 										</button>
-									))}
+									</div>
 								</div>
 							) : null}
+						</div>
+
+						<span className="composer-sep" aria-hidden="true" />
+
+						<div className="composer-anchor">
+							<button
+								className={`composer-tool-btn composer-tool-btn--subtle mono${slashOpen ? " is-on" : ""}`}
+								aria-pressed={slashOpen}
+								onClick={() => {
+									setComposerMenu(null);
+									setSavedOpen(false);
+									setMentionOpen(false);
+									panelStore.setState({ popoverOpen: false });
+									setSlashOpen((o) => !o);
+								}}
+								type="button"
+								title="Comandos slash (/)"
+							>
+								/
+							</button>
 							{slashOpen ? (
-								<div className="slash-menu">
-									{SLASH_COMMANDS.filter((cmd) => cmd.name.startsWith(input.slice(1).split(/\s/)[0] ?? "")).map((cmd) => (
+								<div className="slash-menu composer-popover">
+									<div className="popover-label">Comandos</div>
+									{SLASH_COMMANDS.filter((cmd) => !input.startsWith("/") || cmd.name.startsWith(input.slice(1).split(/\s/)[0] ?? "")).map((cmd) => (
 										<button
 											key={cmd.name}
 											className="slash-item"
@@ -1708,6 +2144,7 @@ export function App() {
 											onClick={() => {
 												setInput(`/${cmd.name} `);
 												setSlashOpen(false);
+												composerRef.current?.focus();
 											}}
 										>
 											<span className="mono">/{cmd.name}</span>
@@ -1716,206 +2153,160 @@ export function App() {
 									))}
 								</div>
 							) : null}
-							{attachments.length > 0 ? (
-								<div className="attach-row">
-									{attachments.map((file, index) => (
-										<span key={`${file.name}-${index}`} className="attach-chip">
-											<img src={file.dataUrl} alt={file.name} />
-											<span className="attach-name">{file.name}</span>
+						</div>
+
+						<div className="composer-anchor">
+							<button
+								className={`composer-tool-btn composer-tool-btn--subtle mono${mentionOpen ? " is-on" : ""}`}
+								aria-pressed={mentionOpen}
+								onClick={() => {
+									setComposerMenu(null);
+									setSavedOpen(false);
+									setSlashOpen(false);
+									panelStore.setState({ popoverOpen: false });
+									const next = !mentionOpen;
+									setMentionOpen(next);
+									if (next) void searchMentions("");
+								}}
+								type="button"
+								title="Mencionar arquivo (@)"
+							>
+								@
+							</button>
+							{mentionOpen ? (
+								<div className="slash-menu composer-popover">
+									<div className="popover-label">Arquivos do workspace</div>
+									{mentionHits.length === 0 ? (
+										<div className="saved-empty">Nenhum arquivo encontrado. Abra um projeto primeiro.</div>
+									) : (
+										mentionHits.map((hit) => (
 											<button
-												className="btn btn--ghost btn--icon btn--sm"
-												onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))}
-												title="Remover anexo"
-												aria-label={`Remover anexo ${file.name}`}
+												key={hit.path}
+												className="slash-item"
 												type="button"
+												onClick={() => {
+													setInput((prev) => {
+														const at = prev.lastIndexOf("@");
+														return at >= 0 ? `${prev.slice(0, at)}@${hit.rel} ` : `${prev}${prev ? " " : ""}@${hit.rel} `;
+													});
+													setMentionOpen(false);
+													composerRef.current?.focus();
+												}}
 											>
-												<Icon d={ICONS.x} size={10} />
+												<span className="mono">@{hit.rel}</span>
 											</button>
-										</span>
-									))}
+										))
+									)}
 								</div>
 							) : null}
-							{queued.length > 0 ? (
-								<div className="queued-row">
-									{queued.map((message, index) => (
-										<span key={`${message}-${index}`} className="queued-chip">
-											<span className="mono">fila</span>
-											{message.slice(0, 60)}
+						</div>
+
+						<div className="composer-anchor">
+							<button
+								className={`composer-tool-btn${savedOpen ? " is-on" : ""}`}
+								aria-expanded={savedOpen}
+								onClick={() => {
+									setComposerMenu(null);
+									setSlashOpen(false);
+									setMentionOpen(false);
+									panelStore.setState({ popoverOpen: false });
+									setSavedOpen((o) => !o);
+								}}
+								type="button"
+								title="Prompts salvos"
+							>
+								<Bookmark size={13} />
+								<span>Salvos</span>
+							</button>
+							{savedOpen ? (
+								<div className="saved-menu composer-popover">
+									<div className="popover-label">Prompts salvos</div>
+									{savedPrompts.length === 0 ? <div className="saved-empty">Nenhum prompt salvo.</div> : null}
+									{savedPrompts.map((prompt) => (
+										<div key={prompt.id} className="saved-row">
 											<button
-												className="btn btn--ghost btn--icon btn--sm"
-												onClick={() => sessionStore.setState((prev) => ({ ...prev, queued: prev.queued.filter((_, i) => i !== index) }))}
-												title="Remover da fila"
-												aria-label="Remover mensagem da fila"
+												className="saved-use"
+												onClick={() => {
+													setInput(prompt.body);
+													setSavedOpen(false);
+													composerRef.current?.focus();
+												}}
 												type="button"
 											>
-												<Icon d={ICONS.x} size={10} />
+												<strong>{prompt.title}</strong>
+												<span className="saved-preview">{prompt.body.slice(0, 64)}</span>
 											</button>
-										</span>
+											<button
+												className="btn btn--ghost btn--icon btn--sm"
+												onClick={() => void deleteSavedPrompt(prompt.id)}
+												title="Remover"
+												aria-label={`Remover prompt ${prompt.title}`}
+												type="button"
+											>
+												<X size={11} />
+											</button>
+										</div>
 									))}
+									<button
+										className="popover-item accent"
+										disabled={!input.trim()}
+										onClick={() => {
+											const body = input.trim();
+											if (!body) return;
+											void savePrompt(body.slice(0, 40), body);
+											showToast("Prompt salvo.");
+											setSavedOpen(false);
+										}}
+										type="button"
+									>
+										<Plus size={12} />
+										<span className="grow">Salvar atual</span>
+									</button>
 								</div>
 							) : null}
-							<textarea
-								value={input}
-								style={{ height: composerHeight }}
-								onChange={(e) => {
-									const value = e.target.value;
-									setInput(value);
-									setSlashOpen(value.startsWith("/") && !value.includes(" "));
-									const at = value.lastIndexOf("@");
-									const mention = at >= 0 && !/\s/.test(value.slice(at));
-									setMentionOpen(mention);
-									if (mention) void searchMentions(value.slice(at + 1));
-								}}
-								onPaste={(e) => {
-									const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
-									if (file) {
-										e.preventDefault();
-										attachImage(file);
-									}
-								}}
-								onDragOver={(e) => e.preventDefault()}
-								onDrop={(e) => {
-									e.preventDefault();
-									for (const file of e.dataTransfer.files) {
-										if (file.type.startsWith("image/")) attachImage(file);
-										else void file.text().then((text) => setInput((prev) => `${prev}${prev ? "\n" : ""}${text}`));
-									}
-								}}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" && !e.shiftKey) {
-										e.preventDefault();
-										if (state?.isStreaming && e.altKey) void steer();
-										else if (state?.isStreaming) queueFollowUp();
-										else void sendPrompt();
-										return;
-									}
-									if (e.key === "ArrowUp" && !input.trim()) {
-										e.preventDefault();
-										navigateHistory(-1);
-									}
-									if (e.key === "ArrowDown" && historyIndex >= 0) {
-										e.preventDefault();
-										navigateHistory(1);
-									}
-									if (e.key === "Escape") {
-										setSlashOpen(false);
-										setMentionOpen(false);
-										setSavedOpen(false);
-									}
-								}}
-								placeholder="Como posso ajudar hoje?  (/ para comandos)"
-								aria-label="Mensagem para o agente"
-								rows={1}
-							/>
-							<div
-								className="composer-resize"
-								onPointerDown={(e) => {
-									const startY = e.clientY;
-									const startH = composerHeight;
-									let finalH = startH;
-									const move = (ev: PointerEvent): void => {
-										finalH = Math.max(48, Math.min(400, startH - (ev.clientY - startY)));
-										setComposerHeight(finalH);
-									};
-									const up = (): void => {
-										window.removeEventListener("pointermove", move);
-										window.removeEventListener("pointerup", up);
-										void run({ type: "setPrefs", patch: { composerHeight: finalH } });
-									};
-									window.addEventListener("pointermove", move);
-									window.addEventListener("pointerup", up);
-								}}
-								title="Arraste para redimensionar"
-							/>
-							<div className="composer-bar">
-								<button className="pill model-pill" onClick={() => { panelStore.setState((prev) => ({ ...prev, popoverOpen: !prev.popoverOpen })); if (!models.length) void loadModels(); }} type="button" title="Modelo e raciocínio">
-									<Icon d={ICONS.spark} size={12} />
-									{state?.model?.id ?? "modelo"}
-									<Icon d={ICONS.chevronDown} size={11} />
-								</button>
+						</div>
+						<div className="composer-right">
+							<button
+								className={`composer-tool-btn${recording ? " btn--danger" : ""}`}
+								onClick={() => void toggleRecording()}
+								type="button"
+								title={recording ? "Parar gravação" : "Ditar prompt"}
+								aria-pressed={recording}
+							>
+								<Mic size={13} />
+								<span>{recording ? "gravando…" : "Voz"}</span>
+							</button>
+							{state?.isStreaming ? (
 								<button
-									className="pill saved-pill"
-									onClick={() => setSavedOpen((o) => !o)}
+									className="btn btn--sm"
+									onClick={() => void steer()}
+									disabled={!input.trim()}
 									type="button"
-									title="Prompts salvos"
+									title="Direcionar execução atual (Alt+Enter)"
 								>
-									<Icon d={ICONS.file} size={12} />
-									prompts
+									<CornerDownLeft size={12} />
+									<span>Steer</span>
 								</button>
-								{savedOpen ? (
-									<div className="saved-menu">
-										{savedPrompts.length === 0 ? <div className="saved-empty">Nenhum prompt salvo.</div> : null}
-										{savedPrompts.map((prompt) => (
-											<div key={prompt.id} className="saved-row">
-												<button
-													className="saved-use"
-													onClick={() => {
-														setInput(prompt.body);
-														setSavedOpen(false);
-													}}
-													type="button"
-												>
-													{prompt.title}
-												</button>
-												<button
-													className="btn btn--ghost btn--icon btn--sm"
-													onClick={() => void deleteSavedPrompt(prompt.id)}
-													title="Remover"
-													aria-label={`Remover prompt ${prompt.title}`}
-													type="button"
-												>
-													<Icon d={ICONS.x} size={10} />
-												</button>
-											</div>
-										))}
-										<button
-											className="popover-item accent"
-											onClick={() => {
-												const body = input.trim();
-												if (!body) return;
-												void savePrompt(body.slice(0, 40), body);
-												setSavedOpen(false);
-											}}
-											type="button"
-										>
-											<Icon d={ICONS.plus} size={12} />
-											<span className="grow">Salvar o texto atual</span>
-										</button>
-									</div>
-								) : null}
-								<button
-									className={`pill mic-pill${recording ? " is-live" : ""}`}
-									onClick={() => void toggleRecording()}
-									type="button"
-									title={recording ? "Parar gravação" : "Ditar prompt"}
-									aria-pressed={recording}
-								>
-									<Icon d={ICONS.mic} size={12} />
-									{recording ? "gravando…" : "voz"}
-								</button>
-								<span className="composer-hint">
-									{state?.isStreaming ? "Enter enfileira · Alt+Enter direciona" : "Enter envia · Shift+Enter quebra linha"}
-								</span>
-								<button
-									className={`btn btn--icon btn--sm composer-send${input.trim() || attachments.length ? " ready" : ""}`}
-									onClick={() => {
-										if (state?.isStreaming) queueFollowUp();
-										else void sendPrompt();
-									}}
-									type="button"
-									disabled={!input.trim() && attachments.length === 0}
-									title={state?.isStreaming ? "Enfileirar" : "Enviar"}
-									aria-label={state?.isStreaming ? "Enfileirar mensagem" : "Enviar mensagem"}
-								>
-									<Icon d={ICONS.send} size={13} />
-								</button>
-							</div>
+							) : null}
+							<button
+								className={`btn btn--primary btn--sm composer-send-btn${input.trim() || attachments.length ? " ready" : ""}`}
+								onClick={() => {
+									if (state?.isStreaming) queueFollowUp();
+									else void sendPrompt();
+								}}
+								type="button"
+								disabled={!input.trim() && attachments.length === 0}
+								title={state?.isStreaming ? "Enfileirar" : "Enviar"}
+							>
+								<ArrowUp size={13} />
+								<span>{state?.isStreaming ? "Enfileirar" : "Enviar"}</span>
+							</button>
 						</div>
 					</div>
-				) : null}
+				</div>
 			</div>
-		</div>
-	);
+		);
+	}
 }
 
 declare global {
