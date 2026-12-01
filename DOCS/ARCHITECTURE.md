@@ -10,11 +10,30 @@ Noishi Desktop é um shell Electron para agentes de codificação que combina:
 
 ## Componentes Principais
 
-### Aplicativo Electron (`apps/desktop`)
+### Aplicativos desktop
 
--   **Main Process**: gerencia janelas, IPC, lifecycle do sandbox e do daemon de inteligência
--   **Preload**: bridge segura entre main e renderer via context isolation
--   **Renderer**: interface React com xterm.js para terminal, marked para markdown, highlight.js para syntax highlighting
+**Electron (`apps/desktop`)** — produção atual:
+
+-   **Main Process**: janelas, IPC, lifecycle do sandbox e do daemon de inteligência
+-   **Preload**: expõe `NoishiBridge` via `contextBridge` (`window.noishi`)
+-   **Renderer**: React, layout híbrido (`WorkspaceShell`), terminal xterm.js
+-   **Host compartilhado**: `src/main/host/command-router.ts` roteia `SessionCommand`
+
+**Tauri (`apps/desktop-tauri`)** — shell em migração:
+
+-   Carrega o mesmo renderer empacotado
+-   Inicia `apps/host-sidecar` (HTTP/SSE) e injeta URL/token no DOM
+-   Adaptador `@noishi/platform-tauri`
+
+**Sidecar (`apps/host-sidecar`)**:
+
+-   Session-host + sandbox (Cowork) sem UI
+-   Endpoints `/v1/command`, `/v1/events`, `/v1/env`
+
+**Pacotes de plataforma**:
+
+-   `@noishi/platform` — `getPlatformBridge()` / `PlatformProvider`
+-   `@noishi/rpc-bridge` — contratos de domínio (`NoishiBridge`, `SessionCommand`)
 
 ### Local Intelligence Runtime (`apps/desktop/src/main/services/local-intelligence/`)
 
