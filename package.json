@@ -53,8 +53,10 @@
     "dev:sidecar": "npm run dev --workspace @noishi/host-sidecar",
     "dev:tauri": "npm run dev --workspace @noishi/desktop-tauri",
     "prepare:tauri": "node scripts/prepare-tauri.mjs",
+    "sync:cli": "node scripts/sync-cli.mjs",
+    "stage:tauri-cli": "node scripts/stage-tauri-cli.mjs",
     "stage:tauri-host": "node scripts/stage-tauri-host.mjs",
-    "build:tauri": "npm run prepare:tauri && npm run stage:tauri-host && npm run build --workspace @noishi/desktop-tauri"
+    "build:tauri": "npm run prepare:tauri && npm run stage:tauri-cli && npm run stage:tauri-host && npm run build --workspace @noishi/desktop-tauri"
   },
   "allowScripts": {
     "esbuild@0.21.5": true,

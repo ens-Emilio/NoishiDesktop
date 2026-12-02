@@ -63,6 +63,15 @@ else
   exit 1
 fi
 export NODE_PATH="$HOST_DIR/node_modules\${NODE_PATH:+:$NODE_PATH}"
+if [ -z "\${NOISHI_BUNDLED_CLI:-}" ]; then
+  if [ -f "$HOST_DIR/../cli/cli-runtime.js" ]; then
+    export NOISHI_BUNDLED_CLI="$HOST_DIR/../cli/cli-runtime.js"
+  elif [ -f "$HOST_DIR/../cli/cli.js" ]; then
+    export NOISHI_BUNDLED_CLI="$HOST_DIR/../cli/cli.js"
+  elif [ -f "$HOST_DIR/../cli/rpc-entry.js" ]; then
+    export NOISHI_BUNDLED_CLI="$HOST_DIR/../cli/rpc-entry.js"
+  fi
+fi
 exec node "$HOST_DIR/index.mjs"
 `;
 

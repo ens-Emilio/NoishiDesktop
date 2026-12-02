@@ -35,3 +35,6 @@ Thumbs.db
 .claude/
 .cursor/
 docs/
+
+# Staged Tauri sidecar and bundled CLI resources
+apps/desktop-tauri/src-tauri/resources/

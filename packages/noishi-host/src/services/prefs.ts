@@ -12,13 +12,14 @@ import { join } from "node:path";
 
 export type { ApprovalRule, Shortcut } from "@noishi/rpc-bridge";
 
-import type { ApprovalRule, Shortcut } from "@noishi/rpc-bridge";
+import type { ApprovalRule, CliEngineMode, Shortcut } from "@noishi/rpc-bridge";
 
 export type Prefs = {
 	theme: "dark" | "light" | "system";
 	zoomLevel: number;
 	chatFontSize: number;
 	composerHeight: number;
+	cli: { mode: CliEngineMode; customPath: string | null };
 	shortcuts: Shortcut[];
 	approvalRules: ApprovalRule[];
 	budget: { warnUsd: number | null; stopUsd: number | null };
@@ -40,6 +41,7 @@ export const DEFAULTS: Prefs = {
 	zoomLevel: 0,
 	chatFontSize: 16,
 	composerHeight: 40,
+	cli: { mode: "auto", customPath: null },
 	shortcuts: [
 		{ action: "quick-window", accelerator: "CommandOrControl+Shift+Space" },
 		{ action: "find", accelerator: "CommandOrControl+F" },
@@ -78,6 +80,7 @@ export function readPrefs(): Prefs {
 		cache = {
 			...structuredClone(DEFAULTS),
 			...parsed,
+			cli: { ...DEFAULTS.cli, ...(parsed.cli ?? {}) },
 			budget: { ...DEFAULTS.budget, ...(parsed.budget ?? {}) },
 			sandbox: { ...DEFAULTS.sandbox, ...(parsed.sandbox ?? {}) },
 			telemetry: { ...DEFAULTS.telemetry, ...(parsed.telemetry ?? {}) },
@@ -106,6 +109,7 @@ export function writePrefs(patch: Partial<Prefs>): Prefs {
 	cache = {
 		...current,
 		...patch,
+		cli: { ...current.cli, ...(patch.cli ?? {}) },
 		budget: { ...current.budget, ...(patch.budget ?? {}) },
 		sandbox: { ...current.sandbox, ...(patch.sandbox ?? {}) },
 		telemetry: { ...current.telemetry, ...(patch.telemetry ?? {}) },

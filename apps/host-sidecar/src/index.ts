@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import type { AgentEvent, DesktopEnv, ExtensionUiRequest, ExtensionUiResponse, SessionCommand } from "@noishi/rpc-bridge";
 import { resolveCliWithVersion } from "@noishi/noishi-sdk";
+import { readPrefs } from "@noishi/host/services/prefs.js";
 import { SessionHost } from "@noishi/host/services/session-host.js";
 import { CoworkService } from "@noishi/host/services/cowork-service.js";
 import { createDesktopCommands } from "@noishi/host/services/desktop-commands.js";
@@ -49,7 +50,7 @@ function cliDisplay(resolution: Awaited<ReturnType<typeof resolveCliWithVersion>
 }
 
 async function boot(): Promise<void> {
-	const cli = await resolveCliWithVersion();
+	const cli = await resolveCliWithVersion(readPrefs().cli);
 	cliPath = cliDisplay(cli);
 	cliVersion = cli.version;
 	sessionHost = new SessionHost(cli);
@@ -74,12 +75,13 @@ app.use(
 
 app.get("/v1/env", (c) => {
 	if (!authorize(c)) return c.json({ error: "unauthorized" }, 401);
+	const currentCli = sessionHost?.getCli();
 	const env: DesktopEnv = {
 		appVersion: process.env.NOISHI_APP_VERSION ?? "0.1.0",
 		platform: process.platform,
 		theme: "dark",
-		cliPath,
-		cliVersion,
+		cliPath: currentCli ? cliDisplay(currentCli) : cliPath,
+		cliVersion: currentCli ? currentCli.version : cliVersion,
 	};
 	return c.json(env);
 });

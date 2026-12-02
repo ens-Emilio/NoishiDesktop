@@ -90,7 +90,8 @@ export const MIN_CLI_VERSION = "0.1.0";
 export async function checkCliVersion(): Promise<CliCheck> {
 	const lowercase = (value: string): number[] => value.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
 	try {
-		const cli: CliResolution = await resolveCliWithVersion();
+		const prefs = readPrefs();
+		const cli: CliResolution = await resolveCliWithVersion(prefs.cli);
 		const version = cli.version ?? null;
 		let compatible = false;
 		if (version) {

@@ -7,7 +7,7 @@
     "frontendDist": "../../desktop/out/renderer",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm run dev:renderer --workspace noishi-desktop --prefix ../..",
-    "beforeBuildCommand": "npm run prepare:tauri --prefix ../.. && npm run stage:tauri-host --prefix ../.. && npm run build --workspace noishi-desktop --prefix ../.."
+    "beforeBuildCommand": "npm run prepare:tauri --prefix ../.. && npm run stage:tauri-cli --prefix ../.. && npm run stage:tauri-host --prefix ../.. && npm run build --workspace noishi-desktop --prefix ../.."
   },
   "app": {
     "withGlobalTauri": true,
@@ -31,7 +31,7 @@
     "targets": ["deb"],
     "icon": ["icons/icon.png"],
     "externalBin": ["binaries/noishi-host"],
-    "resources": ["resources/host"],
+    "resources": ["resources/host", "resources/cli"],
     "linux": {
       "deb": {
         "depends": ["nodejs", "libgtk-3-0", "libwebkit2gtk-4.1-0", "libayatana-appindicator3-1"]

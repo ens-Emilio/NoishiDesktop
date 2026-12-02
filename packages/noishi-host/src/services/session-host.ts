@@ -30,11 +30,24 @@ export class SessionHost {
 	private client: ThinRpcClient | null = null;
 	private readonly subscribers = new Map<number, Subscriber>();
 	private cwd: string;
-	private readonly cli: CliResolution;
+	private cli: CliResolution;
 
 	constructor(cli: CliResolution, cwd?: string) {
 		this.cli = cli;
 		this.cwd = cwd ?? process.env.HOME ?? "/";
+	}
+
+	async setCli(cli: CliResolution): Promise<void> {
+		this.cli = cli;
+		if (this.client) {
+			await this.client.stop();
+			this.client = null;
+			this.pendingArgs.clear();
+		}
+	}
+
+	getCli(): CliResolution {
+		return this.cli;
 	}
 
 	subscribe(windowId: number, onEvent: (event: AgentEvent) => void, onExtensionUi: (request: ExtensionUiRequest) => void): void {
@@ -47,12 +60,12 @@ export class SessionHost {
 
 	private async ensureClient(): Promise<ThinRpcClient> {
 		if (this.client) return this.client;
-		const entryArg = this.cli.args[0];
-		if (entryArg === undefined) {
-			throw new Error("noishi JS entry not found; set NOISHI_CLI_ROOT to the NoishiCLI checkout");
+		if (this.cli.source === "none" || !this.cli.command) {
+			throw new Error("noishi CLI not found; select an engine in Settings or set NOISHI_CLI_ROOT");
 		}
 		const client = new ThinRpcClient({
-			entryPath: entryArg,
+			command: this.cli.command,
+			args: this.cli.args,
 			cwd: this.cwd,
 			provider: "ghostcli",
 			model: "claude-opus-5-5",

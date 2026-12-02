@@ -148,6 +148,8 @@ export type SessionCommand =
 	// --- system ---
 	| { type: "checkForUpdates" }
 	| { type: "cliVersionCheck" }
+	| { type: "listCliEngines" }
+	| { type: "setCliEngine"; mode: CliEngineMode; customPath?: string | null }
 	| { type: "diagnostics" }
 	| { type: "saveTheme"; name?: string; theme: Record<string, string> }
 	| { type: "listThemes" }
@@ -225,6 +227,32 @@ export type ExtensionUiResponse =
 // ---------------------------------------------------------------------------
 // App-level
 // ---------------------------------------------------------------------------
+
+export type CliEngineMode = "auto" | "bundled" | "checkout" | "system" | "custom";
+
+export type CliEngineCandidate = {
+	mode: Exclude<CliEngineMode, "auto">;
+	label: string;
+	command: string;
+	args: string[];
+	displayPath: string;
+	source: "env" | "bundled" | "custom" | "checkout" | "install-dir" | "path" | "none";
+	available: boolean;
+	version: string | null;
+};
+
+export type CliEngineState = {
+	mode: CliEngineMode;
+	customPath: string | null;
+	active: {
+		command: string;
+		args: string[];
+		displayPath: string;
+		source: "env" | "bundled" | "custom" | "checkout" | "install-dir" | "path" | "none";
+		version: string | null;
+	};
+	candidates: CliEngineCandidate[];
+};
 
 export type DesktopEnv = {
 	appVersion: string;

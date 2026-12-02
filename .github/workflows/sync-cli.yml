@@ -1,0 +1,57 @@
+name: Sync NoishiCLI Submodule
+
+on:
+  repository_dispatch:
+    types: [cli-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout NoishiDesktop with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Update NoishiCLI submodule to latest main
+        run: |
+          git submodule sync --recursive
+          git submodule update --remote --merge vendor/noishi-cli
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet vendor/noishi-cli; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            SHA=$(git -C vendor/noishi-cli rev-parse --short HEAD)
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build bundled CLI & verify RPC contract
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm ci --ignore-scripts
+          node scripts/stage-tauri-cli.mjs
+          npm run check
+
+      - name: Commit and push updated submodule pointer
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "noishi-bot"
+          git config user.email "bot@noishi.dev"
+          git add vendor/noishi-cli
+          git commit -m "chore(cli): sync NoishiCLI to ${{ steps.diff.outputs.sha }}"
+          git push origin HEAD:main

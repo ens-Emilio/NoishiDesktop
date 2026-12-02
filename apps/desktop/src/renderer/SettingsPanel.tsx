@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import type { ApprovalRule, SessionCommand, SessionCommandResult, Shortcut } from "@noishi/rpc-bridge";
+import type { ApprovalRule, CliEngineMode, CliEngineState, SessionCommand, SessionCommandResult, Shortcut } from "@noishi/rpc-bridge";
 
 type Run = (command: SessionCommand) => Promise<SessionCommandResult>;
 
@@ -35,6 +35,8 @@ export function SettingsPanel({ run, onPrefs }: { run: Run; onPrefs: (prefs: Pre
 	const [diagnostics, setDiagnostics] = useState<{ items: DiagnosticItem[]; app: Record<string, string> } | null>(null);
 	const [update, setUpdate] = useState<UpdateCheck | null>(null);
 	const [cli, setCli] = useState<CliCheck | null>(null);
+	const [cliEngine, setCliEngine] = useState<CliEngineState | null>(null);
+	const [customCliPath, setCustomCliPath] = useState("");
 	const [crashes, setCrashes] = useState<string[]>([]);
 	const [note, setNote] = useState<string | null>(null);
 	const [ruleTool, setRuleTool] = useState("");
@@ -55,10 +57,11 @@ export function SettingsPanel({ run, onPrefs }: { run: Run; onPrefs: (prefs: Pre
 	);
 
 	const load = useCallback(async (): Promise<void> => {
-		const [prefsResult, themesResult, vaultResult] = await Promise.all([
+		const [prefsResult, themesResult, vaultResult, cliEngineResult] = await Promise.all([
 			run({ type: "getPrefs" }),
 			run({ type: "listThemes" }),
 			run({ type: "vaultStatus" }),
+			run({ type: "listCliEngines" }),
 		]);
 		if (prefsResult.ok && prefsResult.data) {
 			const data = prefsResult.data as Prefs;
@@ -67,6 +70,11 @@ export function SettingsPanel({ run, onPrefs }: { run: Run; onPrefs: (prefs: Pre
 		}
 		if (themesResult.ok && Array.isArray(themesResult.data)) setThemes(themesResult.data as Theme[]);
 		if (vaultResult.ok && vaultResult.data) setVault(vaultResult.data as { available: boolean; keys: string[] });
+		if (cliEngineResult.ok && cliEngineResult.data) {
+			const engine = cliEngineResult.data as CliEngineState;
+			setCliEngine(engine);
+			setCustomCliPath(engine.customPath ?? "");
+		}
 	}, [apply, run]);
 
 	useEffect(() => {
@@ -133,6 +141,25 @@ export function SettingsPanel({ run, onPrefs }: { run: Run; onPrefs: (prefs: Pre
 		if (updateResult.ok && updateResult.data) setUpdate(updateResult.data as UpdateCheck);
 		if (cliResult.ok && cliResult.data) setCli(cliResult.data as CliCheck);
 	}, [run]);
+
+	const selectCliEngine = useCallback(
+		async (mode: CliEngineMode, customPath?: string | null): Promise<void> => {
+			const result = await run({
+				type: "setCliEngine",
+				mode,
+				...(customPath !== undefined ? { customPath } : {}),
+			});
+			if (result.ok && result.data) {
+				const engine = result.data as CliEngineState;
+				setCliEngine(engine);
+				setCustomCliPath(engine.customPath ?? "");
+				setNote(`CLI ativa: ${engine.active.source} (${engine.active.version ?? "?"})`);
+			} else if (!result.ok) {
+				setNote(`falhou ao trocar CLI: ${result.error}`);
+			}
+		},
+		[run],
+	);
 
 	const importTheme = useCallback(async (): Promise<void> => {
 		const path = themeImportPath.trim();
@@ -428,6 +455,62 @@ export function SettingsPanel({ run, onPrefs }: { run: Run; onPrefs: (prefs: Pre
 						aria-label="Endpoint de telemetria"
 					/>
 				</div>
+			</section>
+
+			<section className="cds-section">
+				<h4>Motor CLI</h4>
+				{cliEngine ? (
+					<>
+						<div className="cds-field-row">
+							<select
+								className="field"
+								aria-label="Modo do motor CLI"
+								value={cliEngine.mode}
+								onChange={(e) => void selectCliEngine(e.target.value as CliEngineMode)}
+							>
+								<option value="auto">Automático (Embutida → Local → Sistema)</option>
+								<option value="bundled">Noishi CLI Embutida</option>
+								<option value="checkout">Checkout Local (Dev)</option>
+								<option value="system">CLI do Sistema (PATH / ~/.noishi/bin)</option>
+								<option value="custom">Caminho Personalizado</option>
+							</select>
+						</div>
+						{cliEngine.mode === "custom" ? (
+							<div className="cds-field-row">
+								<input
+									className="field"
+									value={customCliPath}
+									onChange={(e) => setCustomCliPath(e.target.value)}
+									placeholder="/caminho/para/noishi ou cli.js"
+									aria-label="Caminho personalizado da CLI"
+								/>
+								<button
+									className="btn btn--sm"
+									type="button"
+									onClick={() => void selectCliEngine("custom", customCliPath.trim() || null)}
+								>
+									Aplicar
+								</button>
+							</div>
+						) : null}
+						<div className="settings-note mono">
+							Ativa: {cliEngine.active.source} · v{cliEngine.active.version ?? "?"} · {cliEngine.active.displayPath || "não encontrada"}
+						</div>
+						<div className="diag-list">
+							{cliEngine.candidates.map((cand) => (
+								<div key={cand.mode} className="cds-row" data-static>
+									<span className={`dot ${cand.available ? "dot--ok" : "dot--warn"}`} />
+									<span className="diag-name cds-row-main">{cand.label}</span>
+									<span className="mono diag-detail">
+										{cand.available ? `v${cand.version ?? "?"}` : "indisponível"}
+									</span>
+								</div>
+							))}
+						</div>
+					</>
+				) : (
+					<div className="settings-note">Carregando motores CLI…</div>
+				)}
 			</section>
 
 			<section className="cds-section">

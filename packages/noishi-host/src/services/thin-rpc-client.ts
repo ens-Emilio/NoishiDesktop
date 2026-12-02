@@ -23,7 +23,9 @@ export type RpcResponse = {
 };
 
 export type RpcClientOptions = {
-	entryPath: string;
+	command?: string;
+	args?: string[];
+	entryPath?: string;
 	cwd: string;
 	provider?: string;
 	model?: string;
@@ -52,12 +54,13 @@ export class ThinRpcClient {
 	}
 
 	async start(): Promise<void> {
-		const args = [this.options.entryPath, "--mode", "rpc"];
+		const baseArgs = this.options.args ? [...this.options.args] : this.options.entryPath ? [this.options.entryPath] : [];
+		const args = [...baseArgs, "--mode", "rpc"];
 		if (this.options.provider) args.push("--provider", this.options.provider);
 		if (this.options.model) args.push("--model", this.options.model);
 		// Inside Electron, process.execPath is Electron (node 20, no node:sqlite).
 		// The pi CLI needs the host Node; fall back to execPath when run bare.
-		const command = process.env.ELECTRON_RUN_AS_NODE ? process.execPath : "node";
+		const command = this.options.command ?? (process.env.ELECTRON_RUN_AS_NODE ? process.execPath : "node");
 		this.stopping = false;
 		this.exitError = null;
 		this.stdoutBuffer = "";

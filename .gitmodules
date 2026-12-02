@@ -1,0 +1,4 @@
+[submodule "vendor/noishi-cli"]
+	path = vendor/noishi-cli
+	url = https://github.com/ens-Emilio/NoishiCLI.git
+	branch = main
